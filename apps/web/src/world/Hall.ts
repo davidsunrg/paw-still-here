@@ -3,7 +3,6 @@ import { CONFIG, ZONES } from '../config';
 import { STR } from '../i18n';
 import { buildCaveEntrance } from './Cave';
 import { buildCinemaEntrance } from './Cinema';
-import { buildFloorMap } from './FloorMap';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
 import { archWall, doorWall, plant, wallStrip } from './parts';
 import { buildTree } from './Tree';
@@ -19,7 +18,6 @@ export function buildHall(w: World) {
   const hw = CONFIG.hall.w / 2;
   const d = CONFIG.hall.d;
   const zc = -d / 2;
-  const L = CONFIG.hall;
   const origin = { x: 0, z: 0 };
 
   // ---------- 地面 ----------
@@ -35,7 +33,6 @@ export function buildHall(w: World) {
 
   // ---------- 墙 ----------
   archWall(w, ZONES.hallFront, CONFIG.hall.w + T, CONFIG.hall.doorHalf, CONFIG.hall.doorSpring, true);
-  archWall(w, ZONES.hallBack, CONFIG.hall.w + T, L.backDoorHalf, L.backDoorSpring);
   // 左墙是一整面；右墙不挂照片，开着两个门洞：靠大门一侧是河，靠后墙一侧是影厅
   kit.box(-hw, H / 2, zc, T, H, d + T, C.wall);
   w.collide(-hw, zc, T, d + T, true);
@@ -60,7 +57,6 @@ export function buildHall(w: World) {
     }
   }
   wallStrip(kit, 0, ZONES.hallFront, CONFIG.hall.w, 0);
-  wallStrip(kit, 0, ZONES.hallBack, CONFIG.hall.w, 0);
 
   // 大门外两侧的迎客灯与盆栽
   for (const sx of [-1, 1]) {
@@ -83,19 +79,9 @@ export function buildHall(w: World) {
   w.addTree(buildTree(w));
   buildHallSofas(w, origin, 'hall');
 
-  // ---------- 后墙正中打开的石门：通向 C–H 展区 ----------
-  const bz = ZONES.hallBack;
-  const dh = L.backDoorHalf;
-  const ds = L.backDoorSpring;
-  // 门槛和门框；门扇已经打开，走廊和展区在后墙后面
-  kit.box(0, 0.03, bz, dh * 2, 0.06, T + 0.12, C.stone);
-  for (const s of [-1, 1]) kit.box(s * (dh + 0.11), ds / 2, bz + T / 2 + 0.05, 0.2, ds, 0.12, C.stone);
-  kit.glowBox(0, 3.72, bz + T / 2 + 0.03, dh * 2 + 0.2, 0.025, 0.025, C.warm, 1.8);
-  w.pointLight(0, 3.4, bz - 1.5, 30, 16);
 
   // ---------- 接待台、电梯、总览图 ----------
   buildReception(w, origin);
   buildElevator(w, origin);
-  w.floorMap = buildFloorMap(w, origin, 'lobby');
   buildDoorPlants(w, origin);
 }

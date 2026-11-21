@@ -1,29 +1,29 @@
 import * as THREE from 'three';
 import { CONFIG, ZONES } from '../config';
 import { STR } from '../i18n';
-import { buildFrameShell, buildWing, createGalleryContent, hallCells, hallSlabs, wingCells, type Gallery } from './Gallery';
-import { buildFloorMap } from './FloorMap';
+import type { Gallery } from './Gallery';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
-import { archWall, wallStrip } from './parts';
+import { wallStrip } from './parts';
+import { buildShortGallery } from './ShortWalls';
 import { buildTree } from './Tree';
 import { plankTexture, textMesh } from './textures';
 import type { World } from './World';
 
 /**
- * 二层及以上：和一层同一个大厅的样子，但建在主场景之外很远的地方，是一处独立的空间。
- * 没有大门（前面是一整面墙），右墙也没有影厅和河的门洞；接待台、纪念树、沙发、电梯和总览图都还在。
+ * 二层及以上：和一层同一个布局，但建在主场景之外很远的地方。
+ * 方形 Lobby（正门那面是实墙，右墙也没有影厅和河）+ 敞开的短墙大厅。
  */
 export const UPPER = { x: 0, z: -320 };
 
-/** 小人在楼上能走动的范围（大厅 + 后展区） */
+/** 小人在楼上能走动的范围（Lobby + 短墙大厅） */
 export const UPPER_ROOM = {
-  minX: UPPER.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2,
-  maxX: UPPER.x + CONFIG.hall.w / 2 - CONFIG.wallT / 2,
-  minZ: UPPER.z + CONFIG.gallery.wing.backZ + CONFIG.wallT / 2,
+  minX: UPPER.x - 32,
+  maxX: UPPER.x + 32,
+  minZ: UPPER.z - 59,
   maxZ: UPPER.z - CONFIG.wallT / 2,
 };
 
-/** 从一层上来时站在哪：大门里侧，面向纪念树 */
+/** 从一层上来时站在哪：Lobby 里，面向大厅 */
 export const UPPER_SPAWN = { x: UPPER.x, z: UPPER.z - 3.2, yaw: 0 };
 
 export function buildUpper(w: World): Gallery {
@@ -34,10 +34,9 @@ export function buildUpper(w: World): Gallery {
   const hw = CONFIG.hall.w / 2;
   const d = CONFIG.hall.d;
   const zc = UPPER.z - d / 2;
-  const L = CONFIG.hall;
   const origin = { x: UPPER.x, z: UPPER.z };
 
-  // ---------- 地面 ----------
+  // ---------- Lobby 地面 ----------
   const planks = plankTexture();
   planks.repeat.set(CONFIG.hall.w / 2.4, d / 2.4);
   const floor = new THREE.Mesh(
@@ -48,10 +47,9 @@ export function buildUpper(w: World): Gallery {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // ---------- 墙：前面一整面（没有大门），左右两面，后面留着通往后展区的石门 ----------
+  // ---------- 墙：前面一整面，左右两面；后面完全敞开接大厅 ----------
   kit.box(UPPER.x, H / 2, UPPER.z, CONFIG.hall.w + T, H, T, C.wall);
   w.collide(UPPER.x, UPPER.z, CONFIG.hall.w + T, T, true);
-  archWall(w, UPPER.z + ZONES.hallBack, CONFIG.hall.w + T, L.backDoorHalf, L.backDoorSpring);
   for (const s of [-1, 1]) {
     kit.box(UPPER.x + s * hw, H / 2, zc, T, H, d + T, C.wall);
     w.collide(UPPER.x + s * hw, zc, T, d + T, true);
@@ -62,9 +60,8 @@ export function buildUpper(w: World): Gallery {
     }
   }
   wallStrip(kit, UPPER.x, UPPER.z, CONFIG.hall.w, 0);
-  wallStrip(kit, UPPER.x, UPPER.z + ZONES.hallBack, CONFIG.hall.w, 0);
 
-  // ---------- 头顶的串灯、左墙和前次一样的字 ----------
+  // ---------- 串灯、墙上的字、纪念树、沙发 ----------
   buildStringLights(w, origin);
   const wallTitle = textMesh(STR.wallTitle, { height: 0.4, color: '#6b4a2e' });
   wallTitle.position.set(UPPER.x - hw + T / 2 + 0.02, 4.7, zc);
@@ -75,27 +72,14 @@ export function buildUpper(w: World): Gallery {
   stay.rotation.y = -Math.PI / 2;
   scene.add(stay);
 
-  // ---------- 纪念树和两侧的沙发（楼上的沙发只给自己的小人坐） ----------
   w.addTree(buildTree(w, origin));
   buildHallSofas(w, origin, 'upper');
 
-  // ---------- 后墙正中通往后展区的石门 ----------
-  const bz = UPPER.z + ZONES.hallBack;
-  const dh = L.backDoorHalf;
-  const ds = L.backDoorSpring;
-  kit.box(UPPER.x, 0.03, bz, dh * 2, 0.06, T + 0.12, C.stone);
-  for (const s of [-1, 1]) kit.box(UPPER.x + s * (dh + 0.11), ds / 2, bz + T / 2 + 0.05, 0.2, ds, 0.12, C.stone);
-  kit.glowBox(UPPER.x, 3.72, bz + T / 2 + 0.03, dh * 2 + 0.2, 0.025, 0.025, C.warm, 1.8);
-  w.pointLight(UPPER.x, 3.4, bz - 1.5, 30, 16);
-
-  // ---------- 接待台、电梯、总览图 ----------
+  // ---------- 接待台、电梯、门口植物 ----------
   buildReception(w, origin);
   buildElevator(w, origin);
-  w.upperMap = buildFloorMap(w, origin, 'upper');
   buildDoorPlants(w, origin);
 
-  // ---------- 照片墙：和一层一样的 A–H 布局，只是建在这里 ----------
-  buildWing(w, origin);
-  const cells = [...hallCells(origin), ...wingCells(origin)];
-  return createGalleryContent(w, buildFrameShell(w, cells, hallSlabs(origin)));
+  // ---------- Lobby 左墙 A + 后方短墙大厅 B–H ----------
+  return buildShortGallery(w, origin, 'upper');
 }

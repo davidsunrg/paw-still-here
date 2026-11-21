@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FLOOR_CAPACITY, GALLERY_CAPACITY, type PetDto } from '@paw/shared';
+import { FLOOR_CAPACITY, type PetDto } from '@paw/shared';
+import { CONFIG } from '../config';
 import { applyGalleryFromApi } from './pets-api';
 import { PETS, replacePets } from './pets';
 
@@ -32,7 +33,7 @@ describe('gallery merge', () => {
   it('replaces only the real slot and keeps deterministic sample IDs elsewhere', () => {
     const real = dto(2);
     applyGalleryFromApi([real]);
-    expect(PETS).toHaveLength(FLOOR_CAPACITY);
+    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount + 1);
     expect(PETS[2]?.id).toBe(real.id);
     expect(PETS[0]?.id).toBe('pet-sample-1');
     expect(PETS[2]?.canManage).toBe(true);
@@ -43,17 +44,18 @@ describe('gallery merge', () => {
   });
 
   it('restores the same sample pet when a real memorial is deleted', () => {
-    const real = dto(2);
+    const real = dto(0);
     applyGalleryFromApi([real]);
+    expect(PETS[0]?.id).toBe(real.id);
     applyGalleryFromApi([]);
-    expect(PETS[2]?.id).toBe('pet-sample-3');
-    expect(PETS[2]?.name).toBe(original[2]?.name);
+    expect(PETS[0]?.id).toBe('pet-sample-1');
+    expect(PETS[0]?.name).toBe(original[0]?.name);
   });
 
-  it('keeps floors above the first empty instead of filling samples', () => {
+  it('spreads samples over the first floor and leaves the rest empty', () => {
     applyGalleryFromApi([]);
-    expect(PETS).toHaveLength(FLOOR_CAPACITY);
+    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount);
+    expect(PETS[1]).toBeUndefined();
     expect(PETS[FLOOR_CAPACITY]).toBeUndefined();
-    expect(PETS.filter(Boolean)).toHaveLength(FLOOR_CAPACITY);
   });
 });

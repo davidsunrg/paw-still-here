@@ -1,6 +1,6 @@
-/** 每层的位置数（A 60 + B 66 + C–H 6×36），以及最多几层 */
-export const FLOOR_CAPACITY = 342 as const;
-export const MAX_FLOORS = 6 as const;
+/** 每层的位置数（A 60 + B 66 + C–H 6×321），以及最多几层；8 层约 1.64 万个位置 */
+export const FLOOR_CAPACITY = 2052 as const;
+export const MAX_FLOORS = 8 as const;
 export const GALLERY_CAPACITY = FLOOR_CAPACITY * MAX_FLOORS;
 
 export const SPECIES = ['cat', 'dog', 'rabbit', 'hamster', 'bird'] as const;
@@ -20,8 +20,8 @@ export const TRIBUTE_VARIANTS: Record<TributeKind, number> = { flower: 5, candle
 export const LETTER_MAX = 300;
 export const LETTERS_PER_DAY = 5;
 
-/** 大厅每层每区格数：A/B 是原有围墙，C–H 是后门展区的三排双面墙 */
-export const SECTION_CELLS = [60, 66, 36, 36, 36, 36, 36, 36] as const;
+/** 每层每区格数：A 在 Lobby 左墙，B 在入口，C–H 在短墙大厅（6 区各 321 格） */
+export const SECTION_CELLS = [60, 66, 321, 321, 321, 321, 321, 321] as const;
 export const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 export type GallerySection = (typeof SECTIONS)[number];
 

@@ -173,6 +173,8 @@ export interface ShellCell {
   /** 石台台面，用来放花和蜡烛 */
   ledge: THREE.Vector3;
   frame: number;
+  /** 这一格照片的边长（大厅 0.5m，短墙 0.9 / 0.65m） */
+  size: number;
 }
 
 export interface FloorContent {
@@ -256,6 +258,7 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
       labelH: 0.105,
       ledge: ledge.clone().setY(ledge.y + 0.015),
       frame,
+      size: F,
     });
   });
 
@@ -285,7 +288,6 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
 
 /** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
-  const F = G.frame;
   let active: { photos: PhotoBatch; labels: LabelBatch; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
 
   const disposeActive = () => {
@@ -304,12 +306,8 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
       const slots = new Map<string, SlotInfo>();
       shellCells.forEach((shell, i) => {
         const pet = pets[i];
-        if (!pet) {
-          // 空楼层：深色内衬 + 只有格号的空名牌
-          labels.add('', shell.labelAt, shell.rotY, shell.labelW, shell.labelH, String(shell.cell), true);
-          return;
-        }
-        const entry = photos.add(pet, shell.photoAt, shell.rotY, F, F);
+        if (!pet) return;
+        const entry = photos.add(pet, shell.photoAt, shell.rotY, shell.size, shell.size);
         const years = pet.passedDate ? ` · ${pet.passedDate.slice(0, 4)}` : '';
         labels.add(`${pet.name}${years}`, shell.labelAt, shell.rotY, shell.labelW, shell.labelH, String(shell.cell));
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });

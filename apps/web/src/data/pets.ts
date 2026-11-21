@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { GALLERY_CAPACITY, SECTION_CELLS as SHARED_SECTION_CELLS, SECTIONS as SHARED_SECTIONS, slotToPlacement } from '@paw/shared';
+import { FLOOR_CAPACITY, GALLERY_CAPACITY, SECTION_CELLS as SHARED_SECTION_CELLS, SECTIONS as SHARED_SECTIONS, slotToPlacement } from '@paw/shared';
 import { STR } from '../i18n';
 
 /** 物种的代号；显示名在语言文件里 */
@@ -119,16 +119,22 @@ export function buildSamplePetAtSlot(slot: number): Pet {
   };
 }
 
-/** API 不可用时的旧版示例集（数量由 CONFIG.petCount 决定） */
+/** API 不可用时的示例集：数量由 CONFIG.petCount 决定，均匀铺在第一层，不要挤在入口 */
 export function buildOfflineGallery(): Pet[] {
   const count = Math.min(CONFIG.petCount, GALLERY_CAPACITY);
-  return Array.from({ length: count }, (_, i) => buildSamplePetAtSlot(i));
+  const step = Math.max(1, Math.floor(FLOOR_CAPACITY / count));
+  const pets: Pet[] = [];
+  for (let i = 0; i < count; i++) {
+    const slot = Math.min(FLOOR_CAPACITY - 1, i * step);
+    pets[slot] = buildSamplePetAtSlot(slot);
+  }
+  return pets;
 }
 
 export const PETS: Pet[] = buildOfflineGallery();
 
 export const petById = new Map<string, Pet>();
-for (const pet of PETS) petById.set(pet.id, pet);
+for (const pet of PETS) if (pet) petById.set(pet.id, pet);
 
 /** 换掉整套餐宠；空格子（空楼层）保持为空，不把空洞填成 undefined */
 export function replacePets(next: Array<Pet | undefined>): void {

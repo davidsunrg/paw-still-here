@@ -9,9 +9,10 @@ import { buildGateEntrance } from './Cave';
 import { CaveRide } from './CaveRide';
 import { buildCinema, type Cinema } from './Cinema';
 import { buildLanternTerrace } from './LanternTerrace';
-import { buildGallery, type Gallery } from './Gallery';
+import { type Gallery } from './Gallery';
 import { tickFlames } from './gifts';
 import { buildHall } from './Hall';
+import { buildShortGallery } from './ShortWalls';
 import { buildUpper } from './Upper';
 import type { FloorMapHandle } from './FloorMap';
 import { Kit } from './Kit';
@@ -124,7 +125,7 @@ export class World {
       ['fire', () => (this.bonfire = buildBonfire(this))],
       ['lantern', () => buildLanternTerrace(this)],
       ['hall', () => buildHall(this)],
-      ['gallery', () => (this.gallery = buildGallery(this))],
+      ['gallery', () => (this.gallery = buildShortGallery(this, { x: 0, z: 0 }, 'hall'))],
       ['upper', () => {
         this.upperGallery = buildUpper(this);
         this.showFloor(1);
