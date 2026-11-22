@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TributeCounts, TributeKind } from '@paw/shared';
 import type { PetRepository } from '../pet/repository';
-import { emptyCounts, type LetterRow, type TributeRepository, type TributeRow } from './repository';
+import { emptyCounts, type LetterRow, type RitualRow, type TributeRepository, type TributeRow } from './repository';
 import { createTributeService } from './service';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,12 +10,16 @@ const T0 = Date.UTC(2026, 10, 21, 10, 0, 0);
 /** 内存里的假仓库，行为照着真表：同一天同一种只能有一件 */
 function setup() {
   const tributes: TributeRow[] = [];
+  const rituals: RitualRow[] = [];
   const letters: LetterRow[] = [];
   const clock = { at: T0, roll: 0 };
 
   const repo = {
     async countsByPet() {
       return new Map<string, TributeCounts>();
+    },
+    async lightByPet() {
+      return new Map<string, number>();
     },
     async countsForPet(petId: string, since?: Date, exceptUserId?: string) {
       const keep = (row: { petId: string; userId: string; createdAt: Date }) =>
@@ -42,11 +46,23 @@ function setup() {
       const clash = tributes.some((t) => t.petId === row.petId && t.userId === row.userId && t.kind === row.kind && t.day === row.day);
       // 和真的一样：drizzle 包了一层，冲突的原话在 cause 里
       if (clash) {
-        throw new Error('Failed query: insert into "tribute"', {
-          cause: new Error('D1_ERROR: UNIQUE constraint failed: tribute.pet_id, tribute.user_id, tribute.kind, tribute.day: SQLITE_CONSTRAINT'),
+        throw new Error('Failed query: insert into "gesture"', {
+          cause: new Error('D1_ERROR: UNIQUE constraint failed: gesture.user_id, gesture.pet_id, gesture.kind, gesture.day: SQLITE_CONSTRAINT'),
         });
       }
       tributes.push(row);
+    },
+    async insertRitual(row: RitualRow) {
+      rituals.push(row);
+    },
+    async countUserRituals(userId: string, kind: string, day: string) {
+      return rituals.filter((row) => row.userId === userId && row.kind === kind && row.day === day).length;
+    },
+    async countRitualsOnDay(kind: string, day: string) {
+      return rituals.filter((row) => row.kind === kind && row.day === day).length;
+    },
+    async countRitualsSince(kind: string, fromDay: string) {
+      return rituals.filter((row) => row.kind === kind && row.day >= fromDay).length;
     },
     async countLettersSince(petId: string, userId: string, since: Date) {
       return letters.filter((row) => row.petId === petId && row.userId === userId && row.createdAt >= since).length;
@@ -70,7 +86,7 @@ function setup() {
   } as unknown as Pick<PetRepository, 'getById'>;
 
   const service = createTributeService(repo, pets, { now: () => clock.at, random: () => clock.roll });
-  return { service, clock, tributes, letters };
+  return { service, clock, tributes, rituals, letters };
 }
 
 describe('leaving gifts', () => {
@@ -100,6 +116,41 @@ describe('leaving gifts', () => {
     const { service } = setup();
     await expect(service.give('visitor', 'nope', 'flower')).rejects.toMatchObject({ code: 'pet_not_found', status: 404 });
     await expect(service.summary('nope')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('rituals', () => {
+  it('records a river lantern, allows three a day and then refuses', async () => {
+    const { service, rituals } = setup();
+    expect((await service.rite('a', 'river')).kind).toBe('river');
+    await service.rite('a', 'river');
+    await service.rite('a', 'river');
+    await expect(service.rite('a', 'river')).rejects.toMatchObject({ code: 'rite_limit', status: 409 });
+    expect(rituals).toHaveLength(3);
+    // 别的访客不受影响
+    await service.rite('b', 'river');
+  });
+
+  it('only burns a letter for a real pet, once a day', async () => {
+    const { service } = setup();
+    await expect(service.rite('a', 'fire')).rejects.toMatchObject({ code: 'pet_required' });
+    await service.rite('a', 'fire', 'pet-1');
+    await expect(service.rite('a', 'fire', 'pet-1')).rejects.toMatchObject({ code: 'rite_limit' });
+  });
+
+  it('reports today\'s lamps and what this visitor has left', async () => {
+    const { service, clock } = setup();
+    clock.at = Date.UTC(2026, 10, 21, 10);
+    await service.rite('a', 'river');
+    await service.rite('b', 'river');
+    await service.rite('a', 'sky');
+    const hall = await service.hall('a');
+    expect(hall.today.river).toBe(2);
+    expect(hall.today.sky).toBe(1);
+    expect(hall.mine).toEqual({ river: 1, sky: 1 });
+    expect(hall.limits).toEqual({ river: 3, sky: 2, fire: 1 });
+    clock.at += DAY;
+    expect((await service.hall('a')).mine).toEqual({ river: 0, sky: 0 });
   });
 });
 

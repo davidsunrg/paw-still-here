@@ -123,25 +123,30 @@ export const petPhoto = sqliteTable(
   }),
 );
 
-/** 访客留在纪念角里的礼物。同一个人、同一只宠物、同一种礼物一天只有一件（day 是 UTC 日期） */
-export const tribute = sqliteTable(
-  'tribute',
+/**
+ * 访客留下的一件心意：礼物、信（计数在 letter 表里）、河灯、孔明灯、烧信。
+ * pet_id 为空表示整个大厅的仪式（不写给某一只）。同一个人、同一只宠物、同一种礼物一天一件，
+ * 这个唯一性由迁移里的部分索引 gesture_daily_pet 保证。
+ */
+export const gesture = sqliteTable(
+  'gesture',
   {
     id: text('id').primaryKey().notNull(),
-    petId: text('pet_id')
-      .notNull()
-      .references(() => pet.id, { onDelete: 'cascade' }),
+    petId: text('pet_id').references(() => pet.id, { onDelete: 'cascade' }),
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
     variant: integer('variant').notNull(),
+    /** 以后给爱心 / 回话用：指向信或另一条心意 */
+    refId: text('ref_id'),
     day: text('day').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    visibility: text('visibility').notNull().default('public'),
   },
   (t) => ({
-    daily: uniqueIndex('tribute_daily_unique').on(t.petId, t.userId, t.kind, t.day),
-    petIdx: index('tribute_pet_idx').on(t.petId, t.createdAt),
+    petIdx: index('gesture_pet_idx').on(t.petId, t.createdAt),
+    dayIdx: index('gesture_day_idx').on(t.day, t.kind),
   }),
 );
 

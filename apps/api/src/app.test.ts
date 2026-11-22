@@ -52,6 +52,7 @@ function dto(): PetDto {
     birthDate: null,
     passedDate: null,
     message: null,
+    light: 0,
     photos: [],
     tributes: { flower: 0, candle: 0, snack: 0, toy: 0, letter: 0 },
     isReal: true,

@@ -16,6 +16,14 @@ export type PhotoRole = (typeof PHOTO_ROLE)[number];
 export const TRIBUTE_KINDS = ['flower', 'candle', 'snack', 'toy'] as const;
 export type TributeKind = (typeof TRIBUTE_KINDS)[number];
 export const TRIBUTE_VARIANTS: Record<TributeKind, number> = { flower: 5, candle: 3, snack: 3, toy: 2 };
+/** 室外的纪念仪式：河灯、孔明灯、烧信 */
+export const RITUAL_KINDS = ['river', 'sky', 'fire'] as const;
+export type RitualKind = (typeof RITUAL_KINDS)[number];
+/** 每种仪式每人每天最多几次 */
+export const RITUAL_LIMITS: Record<RitualKind, number> = { river: 3, sky: 2, fire: 1 };
+/** 每种仪式的几种外观（灯罩颜色等） */
+export const RITUAL_VARIANTS: Record<RitualKind, number> = { river: 4, sky: 3, fire: 1 };
+
 /** 一封信最长多少字；同一个人一天最多给同一只宠物写几封 */
 export const LETTER_MAX = 300;
 export const LETTERS_PER_DAY = 5;

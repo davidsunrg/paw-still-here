@@ -21,8 +21,11 @@ export interface CompleteUploadResult {
   status: 'completed';
 }
 
-export type { CreatePetInput, UpdatePetInput, PresignUploadInput, PetDto, PetPhotoDto } from './schemas';
+export type { CreatePetInput, UpdatePetInput, PresignUploadInput, PetDto, PetPhotoDto, CreateRitualInput, RitualDto, HallDto } from './schemas';
 export {
+  createRitualSchema,
+  ritualDtoSchema,
+  hallDtoSchema,
   createPetSchema,
   updatePetSchema,
   presignUploadSchema,

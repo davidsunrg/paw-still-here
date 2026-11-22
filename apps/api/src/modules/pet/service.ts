@@ -13,8 +13,11 @@ function findFreeSlot(used: number[]): number | null {
   return null;
 }
 
-/** 照片墙上要带的礼物数量从哪儿来；不给就都是 0 */
-export type TributeCountsSource = { countsByPet(): Promise<Map<string, TributeCounts>> };
+/** 照片墙上要带的礼物数量和灯火从哪儿来；不给就都是 0 */
+export type TributeCountsSource = {
+  countsByPet(): Promise<Map<string, TributeCounts>>;
+  lightByPet(): Promise<Map<string, number>>;
+};
 
 export function createPetService(
   petRepo: PetRepository,
@@ -22,6 +25,7 @@ export function createPetService(
   tributes?: TributeCountsSource,
 ) {
   const loadCounts = () => (tributes ? tributes.countsByPet() : Promise.resolve(new Map<string, TributeCounts>()));
+  const loadLights = () => (tributes ? tributes.lightByPet() : Promise.resolve(new Map<string, number>()));
 
   type LoadedRow = Awaited<ReturnType<PetRepository['listAllWithPhotos']>>[number];
 
@@ -59,14 +63,14 @@ export function createPetService(
     },
 
     async list(viewerUserId?: string | null): Promise<PetDto[]> {
-      const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
+      const [rows, counts, lights] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts(), loadLights()]);
       await ensureSlugs(rows);
-      return rows.map(({ pet: row, photos }) => toPetDto(row, photos, viewerUserId, counts.get(row.id)));
+      return rows.map(({ pet: row, photos }) => toPetDto(row, photos, viewerUserId, counts.get(row.id), lights.get(row.id)));
     },
 
     /** idOrSlug 既可以是 UUID，也可以是 /p/ 后面那段；改过名的旧链接也认 */
     async get(idOrSlug: string, viewerUserId?: string | null): Promise<PetDto> {
-      const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
+      const [rows, counts, lights] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts(), loadLights()]);
       let hit = rows.find((row) => row.pet.id === idOrSlug) ?? rows.find((row) => row.pet.slug === idOrSlug);
       if (!hit) {
         const ownerId = await petRepo.slugOwner(idOrSlug);
@@ -74,7 +78,7 @@ export function createPetService(
       }
       if (!hit) throw err.notFound('pet_not_found');
       await ensureSlugs(rows);
-      return toPetDto(hit.pet, hit.photos, viewerUserId, counts.get(hit.pet.id));
+      return toPetDto(hit.pet, hit.photos, viewerUserId, counts.get(hit.pet.id), lights.get(hit.pet.id));
     },
 
     async create(ownerId: string, input: CreatePetInput): Promise<PetDto> {

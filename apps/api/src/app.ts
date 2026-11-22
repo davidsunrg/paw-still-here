@@ -7,6 +7,7 @@ import { DomainError } from './lib/errors';
 import { createRequestDeps, type RequestDeps } from './lib/deps';
 import { mountPetRoutes } from './modules/pet/routes';
 import { mountTributeRoutes } from './modules/tribute/routes';
+import { mountRitualRoutes } from './modules/ritual/routes';
 import { mountUploadRoutes } from './modules/upload/routes';
 
 type Vars = {
@@ -36,6 +37,7 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>()
 
 mountPetRoutes(app);
 mountTributeRoutes(app);
+mountRitualRoutes(app);
 mountUploadRoutes(app);
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404));

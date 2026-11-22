@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LETTER_MAX, PHOTO_ROLE, SPECIES, TRIBUTE_KINDS } from './constants';
+import { LETTER_MAX, PHOTO_ROLE, RITUAL_KINDS, SPECIES, TRIBUTE_KINDS } from './constants';
 
 const isoDate = z
   .string()
@@ -50,11 +50,29 @@ export const tributeCountsSchema = z.object({
 });
 
 export const createTributeSchema = z.object({ kind: z.enum(TRIBUTE_KINDS) });
+/** 河灯 / 孔明灯 / 烧信；烧信必须带宠物的 UUID，内容永远不上传 */
+export const createRitualSchema = z.object({
+  kind: z.enum(RITUAL_KINDS),
+  petId: z.string().uuid().optional(),
+});
 export const createLetterSchema = z.object({ text: z.string().trim().min(1).max(LETTER_MAX) });
 
 export const tributeDtoSchema = z.object({
   kind: z.enum(TRIBUTE_KINDS),
   variant: count,
+});
+
+export const ritualDtoSchema = z.object({
+  kind: z.enum(RITUAL_KINDS),
+  variant: count,
+});
+
+/** 门厅里能看到的公开仪式计数，以及这位访客今天还剩几次 */
+export const hallDtoSchema = z.object({
+  today: z.object({ candle: count, river: count, sky: count }),
+  month: z.object({ sky: count }),
+  mine: z.object({ river: count, sky: count }).nullable(),
+  limits: z.object({ river: count, sky: count, fire: count }),
 });
 
 export const letterDtoSchema = z.object({
@@ -90,6 +108,8 @@ export const petDtoSchema = z.object({
   birthDate: z.string().nullable(),
   passedDate: z.string().nullable(),
   message: z.string().nullable(),
+  /** 所有人给它的心意合计；只用来算星图亮度和柜子的暖光，不显示成等级 */
+  light: count,
   photos: z.array(petPhotoDtoSchema),
   tributes: tributeCountsSchema,
   isOwner: z.boolean().optional(),
@@ -103,6 +123,9 @@ export type PetPhotoDto = z.infer<typeof petPhotoDtoSchema>;
 export type PetDto = z.infer<typeof petDtoSchema>;
 export type TributeCounts = z.infer<typeof tributeCountsSchema>;
 export type CreateTributeInput = z.infer<typeof createTributeSchema>;
+export type CreateRitualInput = z.infer<typeof createRitualSchema>;
+export type RitualDto = z.infer<typeof ritualDtoSchema>;
+export type HallDto = z.infer<typeof hallDtoSchema>;
 export type CreateLetterInput = z.infer<typeof createLetterSchema>;
 export type TributeDto = z.infer<typeof tributeDtoSchema>;
 export type LetterDto = z.infer<typeof letterDtoSchema>;

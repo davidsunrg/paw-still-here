@@ -1,13 +1,23 @@
-import { TRIBUTE_KINDS, type TributeCounts, type TributeKind } from '@paw/shared';
-import { and, desc, eq, gt, gte, ne, sql } from 'drizzle-orm';
+import { TRIBUTE_KINDS, type RitualKind, type TributeCounts, type TributeKind } from '@paw/shared';
+import { and, desc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
-import { letter, tribute } from '../../db/schema';
+import { gesture, letter } from '../../db/schema';
 
 export type TributeRow = {
   id: string;
   petId: string;
   userId: string;
   kind: string;
+  variant: number;
+  day: string;
+  createdAt: Date;
+};
+
+export type RitualRow = {
+  id: string;
+  petId: string | null;
+  userId: string;
+  kind: RitualKind;
   variant: number;
   day: string;
   createdAt: Date;
@@ -20,6 +30,8 @@ export type LetterRow = {
   text: string;
   createdAt: Date;
 };
+
+const GIFTS = [...TRIBUTE_KINDS];
 
 export function emptyCounts(): TributeCounts {
   return { flower: 0, candle: 0, snack: 0, toy: 0, letter: 0 };
@@ -35,16 +47,18 @@ export function createTributeRepository(db: Db) {
     async countsByPet(): Promise<Map<string, TributeCounts>> {
       const [gifts, letters] = await Promise.all([
         db
-          .select({ petId: tribute.petId, kind: tribute.kind, c: sql<number>`count(*)` })
-          .from(tribute)
-          .groupBy(tribute.petId, tribute.kind),
+          .select({ petId: gesture.petId, kind: gesture.kind, c: sql<number>`count(*)` })
+          .from(gesture)
+          .where(inArray(gesture.kind, GIFTS))
+          .groupBy(gesture.petId, gesture.kind),
         db
           .select({ petId: letter.petId, c: sql<number>`count(*)` })
           .from(letter)
           .groupBy(letter.petId),
       ]);
       const out = new Map<string, TributeCounts>();
-      const of = (petId: string) => {
+      const of = (petId: string | null) => {
+        if (!petId) return emptyCounts();
         let counts = out.get(petId);
         if (!counts) out.set(petId, (counts = emptyCounts()));
         return counts;
@@ -60,9 +74,10 @@ export function createTributeRepository(db: Db) {
      */
     async countsForPet(petId: string, since?: Date, exceptUserId?: string): Promise<TributeCounts> {
       const giftWhere = and(
-        eq(tribute.petId, petId),
-        since ? gt(tribute.createdAt, since) : undefined,
-        exceptUserId ? ne(tribute.userId, exceptUserId) : undefined,
+        eq(gesture.petId, petId),
+        inArray(gesture.kind, GIFTS),
+        since ? gt(gesture.createdAt, since) : undefined,
+        exceptUserId ? ne(gesture.userId, exceptUserId) : undefined,
       );
       const letterWhere = and(
         eq(letter.petId, petId),
@@ -70,7 +85,7 @@ export function createTributeRepository(db: Db) {
         exceptUserId ? ne(letter.userId, exceptUserId) : undefined,
       );
       const [gifts, letters] = await Promise.all([
-        db.select({ kind: tribute.kind, c: sql<number>`count(*)` }).from(tribute).where(giftWhere).groupBy(tribute.kind),
+        db.select({ kind: gesture.kind, c: sql<number>`count(*)` }).from(gesture).where(giftWhere).groupBy(gesture.kind),
         db.select({ c: sql<number>`count(*)` }).from(letter).where(letterWhere),
       ]);
       const counts = emptyCounts();
@@ -82,12 +97,31 @@ export function createTributeRepository(db: Db) {
     /** 某一种礼物最近的若干件的外观，新的在前 */
     async recentVariants(petId: string, kind: TributeKind, limit: number): Promise<number[]> {
       const rows = await db
-        .select({ variant: tribute.variant })
-        .from(tribute)
-        .where(and(eq(tribute.petId, petId), eq(tribute.kind, kind)))
-        .orderBy(desc(tribute.createdAt))
+        .select({ variant: gesture.variant })
+        .from(gesture)
+        .where(and(eq(gesture.petId, petId), eq(gesture.kind, kind)))
+        .orderBy(desc(gesture.createdAt))
         .limit(limit);
       return rows.map((row) => row.variant);
+    },
+
+    /** 星图 / 柜子的暖光：所有人给每只宠物的心意加权合计；信按 gesture 之外的表另算 */
+    async lightByPet(): Promise<Map<string, number>> {
+      const [rituals, letters] = await Promise.all([
+        db
+          .select({
+            petId: gesture.petId,
+            light: sql<number>`sum(case when ${gesture.kind} in ('river', 'letter') then 2 else 1 end)`,
+          })
+          .from(gesture)
+          .where(isNotNull(gesture.petId))
+          .groupBy(gesture.petId),
+        db.select({ petId: letter.petId, c: sql<number>`count(*)` }).from(letter).groupBy(letter.petId),
+      ]);
+      const out = new Map<string, number>();
+      for (const row of rituals) if (row.petId) out.set(row.petId, Number(row.light));
+      for (const row of letters) out.set(row.petId, (out.get(row.petId) ?? 0) + Number(row.c) * 2);
+      return out;
     },
 
     async recentLetters(petId: string, limit: number): Promise<LetterRow[]> {
@@ -96,7 +130,38 @@ export function createTributeRepository(db: Db) {
 
     /** 当天已经送过同一种时，唯一索引会让这里抛错 */
     async insertTribute(row: TributeRow) {
-      await db.insert(tribute).values(row);
+      await db.insert(gesture).values({ ...row, refId: null, visibility: 'public' });
+    },
+
+    async insertRitual(row: RitualRow) {
+      await db.insert(gesture).values({ ...row, refId: null, visibility: 'public' });
+    },
+
+    /** 这个人今天已经做过几次同一种仪式 */
+    async countUserRituals(userId: string, kind: RitualKind, day: string): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(gesture)
+        .where(and(eq(gesture.userId, userId), eq(gesture.kind, kind), eq(gesture.day, day)));
+      return Number(row?.c ?? 0);
+    },
+
+    /** 所有人今天做了几次某种仪式（河灯、孔明灯、蜡烛的公开计数） */
+    async countRitualsOnDay(kind: string, day: string): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(gesture)
+        .where(and(eq(gesture.kind, kind), eq(gesture.day, day)));
+      return Number(row?.c ?? 0);
+    },
+
+    /** 从某一天起（含）所有人做了几次某种仪式，用来数这个月的孔明灯 */
+    async countRitualsSince(kind: string, fromDay: string): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(gesture)
+        .where(and(eq(gesture.kind, kind), gte(gesture.day, fromDay)));
+      return Number(row?.c ?? 0);
     },
 
     async countLettersSince(petId: string, userId: string, since: Date): Promise<number> {

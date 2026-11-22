@@ -28,6 +28,7 @@ export function toPetDto(
   photos: PetPhotoJoined[],
   viewerUserId?: string | null,
   tributes?: TributeCounts,
+  light = 0,
 ): PetDto {
   const sorted = [...photos].sort((a, b) => a.position - b.position);
   return {
@@ -40,6 +41,7 @@ export function toPetDto(
     birthDate: row.birthDate,
     passedDate: row.passedDate || null,
     message: row.message || null,
+    light,
     photos: sorted.map((p) => ({
       id: p.id,
       uploadId: p.uploadId,
