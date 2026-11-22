@@ -43,8 +43,8 @@ export const en = {
     finish: 'Almost there…',
   },
   enter: 'Enter',
-  hintDesktop: 'WASD or click the ground to move · Drag to look around · Scroll to zoom · Shift to run · Click a photo to visit them',
-  hintTouch: 'Left stick or tap the ground to move · Swipe on the right to look around · Tap a photo to visit them',
+  hintDesktop: 'WASD or click the ground to move · Drag to look around · Scroll to zoom · Shift to run · Click a photo to step inside',
+  hintTouch: 'Left stick or tap the ground to move · Swipe on the right to look around · Tap a photo to step inside',
 
   soundOn: 'Sound: on',
   soundOff: 'Sound: off',
@@ -64,7 +64,7 @@ export const en = {
   /** 右墙两个入口之间的一行字 */
   wallTitleRight: 'Stay a while.',
 
-  tipPet: 'Visit them',
+  tipPet: 'Step inside',
   tipLetters: 'Read the letters written to them',
   tipBench: 'Sit for a while',
   /** 纪念树：点树 */
