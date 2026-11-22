@@ -382,11 +382,9 @@ export class Shrine {
     const code = addr ? `${addr.wall}${addr.no}` : '';
     this.setLabel(pet, years, code);
 
-    // 底座金板上只刻格号
+    // 底座金板上刻名字，像照片墙下压在相框下面的那一块
     this.disposeText(this.plaque);
-    this.plaque = null;
-    if (!code) return;
-    this.plaque = textMesh(code, { height: 0.034, color: '#3d2a14', weight: '500', maxWidth: 0.5 });
+    this.plaque = textMesh(pet.name, { height: 0.056, color: '#2f1f0e', weight: '500', maxWidth: 0.52 });
     this.plaque.position.set(0, PLAQUE_Y, S.d / 2 + 0.109);
     this.plaque.renderOrder = 11;
     this.root.add(this.plaque);
