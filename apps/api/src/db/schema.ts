@@ -59,6 +59,8 @@ export const pet = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     slot: integer('slot').notNull(),
+    /** 分享链接里的公开短码；老数据补码前是 null */
+    code: text('code'),
     name: text('name').notNull(),
     species: text('species').notNull(),
     breed: text('breed'),
@@ -70,6 +72,7 @@ export const pet = sqliteTable(
   },
   (t) => ({
     slotUnique: uniqueIndex('pet_slot_unique').on(t.slot),
+    codeUnique: uniqueIndex('pet_code_unique').on(t.code),
     ownerIdx: index('pet_owner_idx').on(t.ownerId),
   }),
 );

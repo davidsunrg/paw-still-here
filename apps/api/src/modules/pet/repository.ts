@@ -28,6 +28,7 @@ export function createPetRepository(db: Db) {
         id: row.id,
         ownerId: row.ownerId,
         slot: row.slot,
+        code: row.code,
         name: row.name,
         species: row.species,
         breed: row.breed,
@@ -76,6 +77,18 @@ export function createPetRepository(db: Db) {
         db.delete(petPhoto).where(eq(petPhoto.petId, id)),
         db.delete(pet).where(eq(pet.id, id)),
       ]);
+    },
+
+    /** 迁移后老数据没有短码：读到的时候补一次，分小批写回 */
+    async setCodes(rows: Array<{ id: string; code: string }>) {
+      for (let i = 0; i < rows.length; i += 50) {
+        const statements = rows
+          .slice(i, i + 50)
+          .map((row) => db.update(pet).set({ code: row.code }).where(eq(pet.id, row.id)));
+        const [first, ...rest] = statements;
+        if (!first) continue;
+        await db.batch([first, ...rest]);
+      }
     },
 
     async getById(id: string): Promise<PetRow | null> {

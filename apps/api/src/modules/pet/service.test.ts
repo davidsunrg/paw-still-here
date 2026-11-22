@@ -10,6 +10,7 @@ function row(id: string, slot: number, ownerId = 'owner'): PetRow {
     id,
     ownerId,
     slot,
+    code: null,
     name: 'Test pet',
     species: 'dog',
     breed: null,
@@ -43,6 +44,12 @@ function repositories(initial: Array<{ pet: PetRow; photos?: Array<{ id: string;
       const index = rows.findIndex((entry) => entry.pet.id === id);
       if (index >= 0) rows.splice(index, 1);
     }),
+    setCodes: vi.fn(async (updates: Array<{ id: string; code: string }>) => {
+      for (const update of updates) {
+        const entry = rows.find((item) => item.pet.id === update.id);
+        if (entry) entry.pet.code = update.code;
+      }
+    }),
   };
   const uploads = {
     getById: vi.fn(async (id: string) => ({ id, ownerId: 'owner', status: 'completed' })),
@@ -69,7 +76,26 @@ describe('pet creation and updates', () => {
     expect(dto.passedDate).toBeNull();
     expect(dto.message).toBeNull();
     expect(dto.photos).toEqual([]);
+    expect(dto.code).toMatch(/^[0-9a-z]{8}$/);
     expect(repo.insertWithPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds a pet by its public share code', async () => {
+    const { repo, uploads } = repositories();
+    const service = createPetService(repo, uploads);
+    const created = await service.create('owner', { name: 'Shared', species: 'cat' });
+    await expect(service.get(created.code)).resolves.toMatchObject({ id: created.id, code: created.code });
+    await expect(service.get(`shared-${created.code}`)).resolves.toMatchObject({ id: created.id });
+  });
+
+  it('gives old pets a code the first time they are read', async () => {
+    const { repo, uploads } = repositories([{ pet: row('old-pet', 0) }]);
+    const service = createPetService(repo, uploads);
+    const [pet] = await service.list();
+    expect(pet?.code).toMatch(/^[0-9a-z]{8}$/);
+    expect(repo.setCodes).toHaveBeenCalledTimes(1);
+    await expect(service.get('old-pet')).resolves.toMatchObject({ code: pet?.code });
+    expect(repo.setCodes).toHaveBeenCalledTimes(1);
   });
 
   it('retries the next smallest slot after a concurrent unique conflict', async () => {

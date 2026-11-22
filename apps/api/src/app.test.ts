@@ -44,6 +44,7 @@ import app from './app';
 function dto(): PetDto {
   return {
     id: crypto.randomUUID(),
+    code: 'abcd2345',
     slot: 0,
     name: 'Public pet',
     species: 'dog',

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LETTER_MAX, PHOTO_ROLE, SPECIES, TRIBUTE_KINDS } from './constants';
+import { LETTER_MAX, PHOTO_ROLE, PUBLIC_CODE_RE, SPECIES, TRIBUTE_KINDS } from './constants';
 
 const isoDate = z
   .string()
@@ -81,6 +81,8 @@ export const petTributesDtoSchema = z.object({
 
 export const petDtoSchema = z.object({
   id: z.string().uuid(),
+  /** 分享链接里的公开短码（不含 i l o u 的 8 位小写 base32）；链接只认它，不认名字 */
+  code: z.string().regex(PUBLIC_CODE_RE),
   slot: z.number().int().min(0).max(99),
   name: z.string(),
   species: z.enum(SPECIES),

@@ -3,6 +3,8 @@ export type PetRow = {
   id: string;
   ownerId: string;
   slot: number;
+  /** 分享链接短码；迁移后第一次读到这只宠物时补上 */
+  code: string | null;
   name: string;
   species: string;
   breed: string | null;
@@ -31,6 +33,7 @@ export function toPetDto(
   return {
     id: row.id,
     slot: row.slot,
+    code: row.code ?? '',
     name: row.name,
     species: row.species as PetDto['species'],
     breed: row.breed,

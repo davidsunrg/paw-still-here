@@ -1,6 +1,7 @@
 import type { CreatePetInput, PetDto, TributeCounts, UpdatePetInput } from '@paw/shared';
-import { GALLERY_CAPACITY } from '@paw/shared';
+import { codeFromLink, GALLERY_CAPACITY } from '@paw/shared';
 import { err, errorChainMatches } from '../../lib/errors';
+import { newPublicCode } from '../../lib/public-code';
 import type { UploadRepository } from '../upload/repository';
 import type { PetRepository } from './repository';
 import { toPetDto } from './mapper';
@@ -23,6 +24,26 @@ export function createPetService(
 ) {
   const loadCounts = () => (tributes ? tributes.countsByPet() : Promise.resolve(new Map<string, TributeCounts>()));
 
+  /**
+   * 迁移前创建的宠物没有分享短码：第一次读到的时候补上并写回。
+   * 同一只宠物并发补码时最后写入的生效，概率很低，而且只发生一次。
+   */
+  type LoadedRow = Awaited<ReturnType<PetRepository['listAllWithPhotos']>>[number];
+  async function ensureCodes(rows: LoadedRow[]) {
+    const missing = rows.filter((row) => !row.pet.code);
+    if (!missing.length) return;
+    const used = new Set(rows.map((row) => row.pet.code).filter((code): code is string => Boolean(code)));
+    const updates: Array<{ id: string; code: string }> = [];
+    for (const row of missing) {
+      let code = newPublicCode();
+      while (used.has(code)) code = newPublicCode();
+      used.add(code);
+      row.pet.code = code;
+      updates.push({ id: row.pet.id, code });
+    }
+    await petRepo.setCodes(updates);
+  }
+
   return {
     findFreeSlot(used: number[]) {
       return findFreeSlot(used);
@@ -30,14 +51,21 @@ export function createPetService(
 
     async list(viewerUserId?: string | null): Promise<PetDto[]> {
       const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
+      await ensureCodes(rows);
       return rows.map(({ pet: row, photos }) => toPetDto(row, photos, viewerUserId, counts.get(row.id)));
     },
 
-    async get(id: string, viewerUserId?: string | null): Promise<PetDto> {
+    /** idOrCode 既可以是 UUID，也可以是分享链接里的公开短码 */
+    async get(idOrCode: string, viewerUserId?: string | null): Promise<PetDto> {
       const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
-      const hit = rows.find((row) => row.pet.id === id);
+      const code = codeFromLink(idOrCode);
+      const hit =
+        rows.find((row) => row.pet.id === idOrCode) ??
+        rows.find((row) => row.pet.code === idOrCode) ??
+        (code ? rows.find((row) => row.pet.code === code) : undefined);
       if (!hit) throw err.notFound('pet_not_found');
-      return toPetDto(hit.pet, hit.photos, viewerUserId, counts.get(id));
+      await ensureCodes(rows);
+      return toPetDto(hit.pet, hit.photos, viewerUserId, counts.get(hit.pet.id));
     },
 
     async create(ownerId: string, input: CreatePetInput): Promise<PetDto> {
@@ -53,6 +81,7 @@ export function createPetService(
         const slot = findFreeSlot(used);
         if (slot === null) throw err.galleryFull();
         const id = crypto.randomUUID();
+        const code = newPublicCode();
         const now = new Date();
         const photoRows = buildPhotoRows(id, input.mainUploadId, input.galleryUploadIds ?? []);
         try {
@@ -60,6 +89,7 @@ export function createPetService(
             id,
             ownerId,
             slot,
+            code,
             name: input.name,
             species: input.species,
             breed: input.breed ?? null,
@@ -71,7 +101,7 @@ export function createPetService(
           }, photoRows);
           return await this.get(id, ownerId);
         } catch (error) {
-          if (isSlotUniqueViolation(error)) continue;
+          if (isSlotUniqueViolation(error) || isCodeUniqueViolation(error)) continue;
           throw error;
         }
       }
@@ -149,4 +179,8 @@ function buildPhotoRows(petId: string, mainUploadId: string | undefined, gallery
 
 function isSlotUniqueViolation(error: unknown) {
   return errorChainMatches(error, /pet_slot_unique|UNIQUE constraint failed: pet\.slot/i);
+}
+
+function isCodeUniqueViolation(error: unknown) {
+  return errorChainMatches(error, /pet_code_unique|UNIQUE constraint failed: pet\.code/i);
 }
