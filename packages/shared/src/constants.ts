@@ -1,5 +1,5 @@
-/** 每层的位置数（A 60 + B 66 + C–H 6×309），以及最多几层；8 层约 1.58 万个位置 */
-export const FLOOR_CAPACITY = 1980 as const;
+/** 每层 20 面短墙 × 96 格 = 1920，以及最多几层；8 层 15360 个位置 */
+export const FLOOR_CAPACITY = 1920 as const;
 export const MAX_FLOORS = 8 as const;
 export const GALLERY_CAPACITY = FLOOR_CAPACITY * MAX_FLOORS;
 
@@ -20,8 +20,8 @@ export const TRIBUTE_VARIANTS: Record<TributeKind, number> = { flower: 5, candle
 export const LETTER_MAX = 300;
 export const LETTERS_PER_DAY = 5;
 
-/** 每层每区格数：A 在 Lobby 左墙，B 在入口，C–H 在短墙大厅（6 区各 321 格） */
-export const SECTION_CELLS = [60, 66, 309, 309, 309, 309, 309, 309] as const;
+/** 数据里仍按 A–H 分段存 section / cell，访客看到的是墙号和格号；8 段各 240 格 */
+export const SECTION_CELLS = [240, 240, 240, 240, 240, 240, 240, 240] as const;
 export const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 export type GallerySection = (typeof SECTIONS)[number];
 

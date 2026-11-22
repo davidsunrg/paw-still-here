@@ -48,7 +48,7 @@ export interface FloorOrigin {
   z: number;
 }
 
-/** 每层 1980 个格：Lobby 左墙 60 + 20 面短墙 × 96，数据里仍按 A–H 分段 */
+/** 每层 1920 个格：20 面短墙 × 96，数据里仍按 A–H 分段 */
 export function floorCells(): Array<{ section: Section; cell: number }> {
   const out: Array<{ section: Section; cell: number }> = [];
   SECTIONS.forEach((section, i) => {
@@ -118,39 +118,6 @@ function buildWall(
     }
   }
   return { shell, next: idx };
-}
-
-/** Lobby 左墙（数据里的 A 区，门口叫 Lb）：15 列 × 4 排，单面 60 格 */
-function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
-  const cells = floorCells().slice(0, 60);
-  const x = o.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2 + 0.02;
-  const shell: ShellCell[] = [];
-  // 靠尽头放，避开墙上那行大字
-  rangePlate(w, x + 0.02, 4.55, o.z - 16.2, Math.PI / 2, 'Lb1–60');
-  let idx = 0;
-  for (let c = 0; c < 15; c++) {
-    const z = o.z - 0.9 - c * 1.15;
-    for (let r = 0; r < 4; r++) {
-      const meta = cells[idx++]!;
-      const size = FRAME[r]!;
-      const y = ROW_Y[r]!;
-      const color = FRAME_COLOR;
-      shell.push({
-        section: meta.section,
-        cell: meta.cell,
-        rotY: Math.PI / 2,
-        photoAt: new THREE.Vector3(x + 0.02, y, z),
-        labelAt: new THREE.Vector3(x + 0.035, y - size / 2 - 0.11, z),
-        labelW: 0.62,
-        labelH: 0.155,
-        ledge: new THREE.Vector3(x + 0.32, 0.04, z),
-        frame: color,
-        size,
-        no: idx,
-      });
-    }
-  }
-  return shell;
 }
 
 /** 大厅的地面、墙、灯和长凳 */
@@ -239,35 +206,37 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   }
 }
 
+/** 一排里 4 面墙的物理位置：左外、左内、右内、右外 */
+const WALLS_IN_ROW = [
+  { side: -1, g: 1 },
+  { side: -1, g: 0 },
+  { side: 1, g: 0 },
+  { side: 1, g: 1 },
+] as const;
+
 /** 大厅里的短墙：5 排 × 每排 4 面 */
 function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[] {
   buildHallRoom(w, o, zone);
   const cells = floorCells();
   const shell: ShellCell[] = [];
-  let idx = 60;
+  let idx = 0;
 
   // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；所有排对齐
   for (let row = 0; row < 5; row++) {
     const z = o.z - 24 - row * ROW_PITCH;
-    for (const side of [-1, 1] as const) {
-      for (const g of [0, 1]) {
-        const base = o.x + side * (10.6 + g * 17.9);
-        // 一排 4 面墙从西到东是 A B C D；搭建顺序是左内、左外、右内、右外
-        const inRow = side === -1 ? (g === 1 ? 0 : 1) : (g === 0 ? 2 : 3);
-        const letter = String.fromCharCode(65 + row * 4 + inRow);
-        const r = buildWall(w, cells, idx, base, z, 12, letter);
-        shell.push(...r.shell);
-        idx = r.next;
-      }
+    // 一排 4 面墙，从西到东 A B C D；数据也按这个顺序排，照片从 A1 开始填
+    for (const [i, ww] of WALLS_IN_ROW.entries()) {
+      const base = o.x + ww.side * (10.6 + ww.g * 17.9);
+      const letter = String.fromCharCode(65 + row * 4 + i);
+      const r = buildWall(w, cells, idx, base, z, 12, letter);
+      shell.push(...r.shell);
+      idx = r.next;
     }
   }
   return shell;
 }
 
-/** 一层的照片墙：Lobby 左墙 A + 后方短墙大厅 B–H */
+/** 大厅的 20 面短墙；Lobby 左墙不再挂照片 */
 export function buildShortGallery(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): Gallery {
-  const a = buildLobbyA(w, o);
-  const hall = buildHall(w, o, zone);
-  const shell = [...a, ...hall];
-  return createGalleryContent(w, shell);
+  return createGalleryContent(w, buildHall(w, o, zone));
 }

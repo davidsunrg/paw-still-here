@@ -4,6 +4,7 @@ import { STR } from '../i18n';
 import type { Gallery } from './Gallery';
 import { buildFloorMap } from './FloorMap';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
+import { buildLobbyWall } from './LobbyWall';
 import { wallStrip } from './parts';
 import { buildShortGallery } from './ShortWalls';
 import { buildTree } from './Tree';
@@ -75,6 +76,7 @@ export function buildUpper(w: World): Gallery {
 
   w.addTree(buildTree(w, origin));
   buildHallSofas(w, origin, 'upper');
+  buildLobbyWall(w, origin);
 
   // ---------- 接待台、电梯、门口植物 ----------
   buildReception(w, origin);

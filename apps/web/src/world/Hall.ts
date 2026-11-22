@@ -5,6 +5,7 @@ import { buildCaveEntrance } from './Cave';
 import { buildFloorMap } from './FloorMap';
 import { buildCinemaEntrance } from './Cinema';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
+import { buildLobbyEntrance, buildLobbyWall } from './LobbyWall';
 import { archWall, doorWall, plant, wallStrip } from './parts';
 import { buildTree } from './Tree';
 import { plankTexture, textMesh } from './textures';
@@ -79,6 +80,8 @@ export function buildHall(w: World) {
   // ---------- 纪念树和两侧的沙发 ----------
   w.addTree(buildTree(w));
   buildHallSofas(w, origin, 'hall');
+  buildLobbyWall(w, origin);
+  buildLobbyEntrance(w, origin);
 
 
   // ---------- 接待台、电梯、总览图 ----------

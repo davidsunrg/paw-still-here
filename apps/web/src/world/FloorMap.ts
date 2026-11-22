@@ -66,7 +66,6 @@ function mapTexture(floor: number) {
   ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);
 
   text('Lobby', X(0), Y(-9) - 34, 24, INK);
-  text('Lb · 1–60', X(0), Y(-9), 17, DIM);
 
   // 入口和你在这里
   text(STR.map.entrance, W / 2, Y(0) + 36, 24);
