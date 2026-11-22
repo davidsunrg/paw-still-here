@@ -3,7 +3,9 @@ import { CONFIG, ZONES } from '../config';
 import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
 import { store } from '../data/store';
 import { STR } from '../i18n';
-import { LabelBatch, PhotoBatch, TagBatch } from './Batches';
+import { LabelBatch, PhotoBatch, PlateBatch } from './Batches';
+import { slotToWall } from '../data/grid';
+import { Instancer } from './Kit';
 import { TRACE } from './gifts';
 import { plankTexture, textMesh } from './textures';
 import type { SlotInfo, World } from './World';
@@ -289,15 +291,65 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
   return shellCells;
 }
 
+/** 浅橡木画框：外 0.80、内 0.74、厚 0.02；所有照片共用一套几何 */
+let frameGeometryCache: THREE.ExtrudeGeometry | null = null;
+function photoFrameGeometry() {
+  if (frameGeometryCache) return frameGeometryCache;
+  const outer = 0.4;
+  const inner = 0.37;
+  const shape = new THREE.Shape();
+  shape.moveTo(-outer, -outer);
+  shape.lineTo(outer, -outer);
+  shape.lineTo(outer, outer);
+  shape.lineTo(-outer, outer);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-inner, -inner);
+  hole.lineTo(-inner, inner);
+  hole.lineTo(inner, inner);
+  hole.lineTo(inner, -inner);
+  hole.closePath();
+  shape.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.02,
+    bevelEnabled: true,
+    bevelSize: 0.002,
+    bevelThickness: 0.002,
+    bevelSegments: 1,
+  });
+  geo.computeVertexNormals();
+  frameGeometryCache = geo;
+  return geo;
+}
+const FRAME_WOOD = 0xc9a06a;
+const MAT_CREAM = 0xf2e9da;
+const PLATE_CREAM = 0xefe4d2;
+const matGeometry = new THREE.PlaneGeometry(1, 1);
+const plateGeometry = new THREE.BoxGeometry(1, 1, 1);
+
 /** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
-  let active: { photos: PhotoBatch; labels: LabelBatch; tags: TagBatch; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
+  let active: {
+    photos: PhotoBatch;
+    labels: LabelBatch;
+    plates: PlateBatch;
+    frames?: THREE.InstancedMesh;
+    mats?: THREE.InstancedMesh;
+    plateBoxes?: THREE.InstancedMesh;
+    slots: Map<string, SlotInfo>;
+    traces: Traces;
+  } | null = null;
 
   const disposeActive = () => {
     if (!active) return;
     active.photos.dispose();
     active.labels.dispose();
-    active.tags.dispose();
+    active.plates.dispose();
+    for (const mesh of [active.frames, active.mats, active.plateBoxes]) {
+      if (!mesh) continue;
+      mesh.removeFromParent();
+      (mesh.material as THREE.Material).dispose();
+    }
     active.traces.dispose();
     active = null;
   };
@@ -307,34 +359,61 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
       disposeActive();
       const photos = new PhotoBatch();
       const labels = new LabelBatch();
-      const tags = new TagBatch();
+      const plates = new PlateBatch();
+      const frames = new Instancer(
+        photoFrameGeometry(),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, emissive: 0x2a1a0e, emissiveIntensity: 0.35 }),
+        false,
+      );
+      const mats = new Instancer(matGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }), false);
+      const plateBoxes = new Instancer(
+        plateGeometry,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
+        false,
+      );
       const slots = new Map<string, SlotInfo>();
       shellCells.forEach((shell, i) => {
         const pet = pets[i];
         if (!pet) return;
         const entry = photos.add(pet, shell.photoAt, shell.rotY, shell.size, shell.size);
-        // 格号在照片右下角；没照片的格子就是空墙，不印号
-        const right = shell.size / 2 - 0.12;
         const nx = Math.sin(shell.rotY);
         const nz = Math.cos(shell.rotY);
-        tags.add(
-          String(shell.no),
-          new THREE.Vector3(
-            shell.photoAt.x + Math.cos(shell.rotY) * right + nx * 0.002,
-            shell.photoAt.y - shell.size / 2 + 0.07,
-            shell.photoAt.z - Math.sin(shell.rotY) * right + nz * 0.002,
-          ),
-          shell.rotY,
-          0.2,
-          0.1,
-        );
+        const px = shell.photoAt.x;
+        const py = shell.photoAt.y;
+        const pz = shell.photoAt.z;
+        // 浅橡木框 + 奶油卡纸；框只给有照片的格子
+        frames.add(px - nx * 0.014, py, pz - nz * 0.014, 1, 1, 1, FRAME_WOOD, 1, shell.rotY);
+        mats.add(px - nx * 0.008, py, pz - nz * 0.008, 0.76, 0.76, 1, MAT_CREAM, 1, shell.rotY);
+        // 框下的小铭牌：名字 + 年份 · 格号
+        const addr = slotToWall(pet.slot);
+        const code = addr ? `${addr.wall}${addr.no}` : '';
+        const years = [pet.birthDate, pet.passedDate]
+          .filter((d): d is string => !!d)
+          .map((d) => d.slice(0, 4));
+        const span = years.length === 2 ? (years[0] === years[1] ? years[0] : `${years[0]}–${years[1]}`) : (years[0] ?? '');
+        const sub = [span, code].filter(Boolean).join(' · ');
+        const plateY = py - 0.49;
+        plateBoxes.add(px - nx * 0.012, plateY, pz - nz * 0.012, 0.58, 0.155, 0.006, PLATE_CREAM, 1, shell.rotY);
+        plates.add(pet.name, sub, new THREE.Vector3(px - nx * 0.008, plateY, pz - nz * 0.008), shell.rotY, 0.56, 0.14);
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
       });
       photos.build(w.scene);
       labels.build(w.scene);
-      tags.build(w.scene);
+      frames.build(w.scene);
+      mats.build(w.scene);
+      plateBoxes.build(w.scene);
+      plates.build(w.scene);
       const traces = buildTraces(w, pets, slots);
-      active = { photos, labels, tags, slots, traces };
+      active = {
+        photos,
+        labels,
+        plates,
+        frames: frames.mesh,
+        mats: mats.mesh,
+        plateBoxes: plateBoxes.mesh,
+        slots,
+        traces,
+      };
       return { photos, labels, slots };
     },
     unload() {

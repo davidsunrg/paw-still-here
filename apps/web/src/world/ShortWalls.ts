@@ -11,7 +11,7 @@ const MOD = { w: 4.8, t: 0.35, h: 4.8, base: 0.12 };
 const COL_PITCH = 1.2;
 /** 四排一样高、一样大的格子 */
 const ROW_Y = [0.85, 1.85, 2.85, 3.85];
-const FRAME = [0.8, 0.8, 0.8, 0.8];
+const FRAME = [0.7, 0.7, 0.7, 0.7];
 const FRAME_COLOR = 0x3a3430;
 
 /** 一块区间牌：A1–48 / A49–96 / Lb1–60 */
@@ -19,7 +19,7 @@ function rangePlate(w: World, x: number, y: number, z: number, rotY: number, lab
   const { kit } = w;
   const text = textMesh(label, { height: 0.24, color: '#f4e6c9' });
   const width = Math.max(0.8, text.userData.width + 0.42);
-  kit.box(x, y, z, width, 0.44, 0.04, 0x2f2a26, rotY);
+  kit.box(x, y, z, width, 0.44, 0.04, 0x6b4a2e, rotY);
   text.position.set(x + Math.sin(rotY) * 0.024, y, z + Math.cos(rotY) * 0.024);
   text.rotation.y = rotY;
   w.scene.add(text);

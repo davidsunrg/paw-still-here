@@ -368,25 +368,25 @@ export class PhotoBatch {
 }
 
 /**
- * 照片右下角的小号：一面墙 96 个格子共用一张图集，只画数字，透明底。
- * 每格 64×32，2048² 正好放 2048 个，一层够用。
+ * 照片下面的一块小铭牌：名字 + 年份 · 格号。
+ * 256×64 一格，2048² 正好 1024 个，一层 1920 格用两页。
  */
-export class TagBatch {
-  private static readonly CW = 64;
-  private static readonly CH = 32;
+export class PlateBatch {
+  private static readonly CW = 256;
+  private static readonly CH = 64;
   private static readonly W = 2048;
   private static readonly H = 2048;
-  private static readonly PER_PAGE = (TagBatch.W / TagBatch.CW) * (TagBatch.H / TagBatch.CH);
+  private static readonly PER_PAGE = (PlateBatch.W / PlateBatch.CW) * (PlateBatch.H / PlateBatch.CH);
 
   private pages: LabelPage[] = [];
   private count = 0;
 
-  add(text: string, center: THREE.Vector3, rotY: number, w: number, h: number) {
-    const { CW, CH, W, H, PER_PAGE } = TagBatch;
+  add(name: string, sub: string, center: THREE.Vector3, rotY: number, w: number, h: number) {
+    const { CW, CH, W, H, PER_PAGE } = PlateBatch;
     const index = this.count++;
     const page = this.ensurePage(Math.floor(index / PER_PAGE));
     const local = index % PER_PAGE;
-    this.paint(page, local, text);
+    this.paint(page, local, name, sub);
     const cols = W / CW;
     const x = (local % cols) * CW;
     const y = Math.floor(local / cols) * CH;
@@ -396,30 +396,37 @@ export class TagBatch {
 
   private ensurePage(pageIndex: number) {
     while (this.pages.length <= pageIndex) {
-      const [canvas, ctx] = makeCanvas(TagBatch.W, TagBatch.H);
+      const [canvas, ctx] = makeCanvas(PlateBatch.W, PlateBatch.H);
       this.pages.push({ canvas, ctx, quads: new QuadBatch() });
     }
     return this.pages[pageIndex]!;
   }
 
-  private paint(page: LabelPage, local: number, text: string) {
-    const { CW, CH, W } = TagBatch;
+  private paint(page: LabelPage, local: number, name: string, sub: string) {
+    const { CW, CH, W } = PlateBatch;
     const cols = W / CW;
     const x = (local % cols) * CW;
     const y = Math.floor(local / cols) * CH;
     const ctx = page.ctx;
     ctx.clearRect(x, y, CW, CH);
-    // 一小块铜牌：墙面明暗不同，深色字直接写会看不清
-    ctx.fillStyle = '#d8b97a';
-    ctx.fillRect(x + 2, y + 3, CW - 4, CH - 6);
-    ctx.strokeStyle = 'rgba(90,60,20,0.55)';
+    // 奶油色小牌 + 细黄铜边；不是黑框
+    ctx.fillStyle = 'rgba(40,26,12,0.18)';
+    ctx.fillRect(x + 5, y + 5, CW - 10, CH - 10);
+    ctx.fillStyle = '#f4ebdc';
+    ctx.fillRect(x + 4, y + 4, CW - 8, CH - 8);
+    ctx.strokeStyle = '#b08a55';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 2, y + 3, CW - 4, CH - 6);
-    ctx.fillStyle = '#3d2a14';
-    ctx.font = `600 30px ${FONT}`;
+    ctx.strokeRect(x + 6, y + 6, CW - 12, CH - 12);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x + CW / 2, y + CH / 2 + 1);
+    ctx.fillStyle = '#3f2f20';
+    ctx.font = 'italic 600 26px "Iowan Old Style", Georgia, serif';
+    ctx.fillText(name, x + CW / 2, y + 23, CW - 24);
+    if (sub) {
+      ctx.fillStyle = '#7a6652';
+      ctx.font = `500 11px ${FONT}`;
+      ctx.fillText(sub, x + CW / 2, y + 47, CW - 24);
+    }
   }
 
   build(parent: THREE.Object3D) {
@@ -428,7 +435,7 @@ export class TagBatch {
       const mat = new THREE.MeshBasicMaterial({ map: page.texture, transparent: true, depthWrite: false });
       const mesh = new THREE.Mesh(page.quads.geometry(), mat);
       mesh.frustumCulled = false;
-      mesh.renderOrder = 12;
+      mesh.renderOrder = 11;
       parent.add(mesh);
       page.mesh = mesh;
     }
