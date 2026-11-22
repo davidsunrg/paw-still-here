@@ -40,13 +40,12 @@ export class PawTrail {
     }
     for (let row = 0; row < 5; row++) {
       const z = origin.z - 25 - row * 6;
-      const shift = row % 2 ? 1.2 : 0;
       const jitter = row % 2 ? 0.06 : -0.06;
       for (const side of [-1, 1] as const) {
         // 每面 14.4m 的墙前放 3 枚，正好对着三段 4.8m 的墙心
         for (const group of [10.6, 28.5]) {
           for (const dx of [-4.8, 0, 4.8]) {
-            const x = side * (group + shift + dx);
+            const x = side * (group + dx);
             this.pos.push(new THREE.Vector3(origin.x + x, 0.06, z));
             this.rot.push(side < 0 ? Math.PI / 2 + jitter : -Math.PI / 2 + jitter);
           }

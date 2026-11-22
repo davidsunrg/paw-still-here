@@ -47,10 +47,9 @@ function mapTexture(floor: number) {
   ctx.fillStyle = '#8a7f6d';
   for (let row = 0; row < 5; row++) {
     const z = -22 - row * 6;
-    const shift = row % 2 ? 1.2 : 0;
     for (const side of [-1, 1]) {
       for (const g of [0, 1]) {
-        const base = side * (10.6 + g * 17.9 + shift);
+        const base = side * (10.6 + g * 17.9);
         ctx.fillRect(X(base - 7.2), Y(z) - 2, 14.4 * s, 4);
       }
     }

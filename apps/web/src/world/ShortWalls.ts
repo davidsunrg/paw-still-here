@@ -220,13 +220,12 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
   const shell: ShellCell[] = [];
   let idx = 60;
 
-  // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；排与排错开一点
+  // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；所有排对齐
   for (let row = 0; row < 5; row++) {
     const z = o.z - 22 - row * ROW_PITCH;
-    const shift = row % 2 ? 1.2 : 0;
     for (const side of [-1, 1] as const) {
       for (const g of [0, 1]) {
-        const base = o.x + side * (10.6 + g * 17.9 + shift);
+        const base = o.x + side * (10.6 + g * 17.9);
         const r = buildWall(w, cells, idx, base, z, 12);
         shell.push(...r.shell);
         idx = r.next;
