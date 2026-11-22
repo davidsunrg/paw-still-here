@@ -410,20 +410,20 @@ export class PlateBatch {
     const ctx = page.ctx;
     ctx.clearRect(x, y, CW, CH);
     // 奶油色小牌 + 细黄铜边；不是黑框
-    ctx.fillStyle = 'rgba(40,26,12,0.18)';
+    ctx.fillStyle = 'rgba(20,12,6,0.32)';
     ctx.fillRect(x + 5, y + 5, CW - 10, CH - 10);
-    ctx.fillStyle = '#f4ebdc';
+    ctx.fillStyle = '#403126';
     ctx.fillRect(x + 4, y + 4, CW - 8, CH - 8);
     ctx.strokeStyle = '#b08a55';
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 6, y + 6, CW - 12, CH - 12);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#3f2f20';
+    ctx.fillStyle = '#f6ead2';
     ctx.font = 'italic 600 26px "Iowan Old Style", Georgia, serif';
     ctx.fillText(name, x + CW / 2, y + 23, CW - 24);
     if (sub) {
-      ctx.fillStyle = '#7a6652';
+      ctx.fillStyle = '#c9b294';
       ctx.font = `500 11px ${FONT}`;
       ctx.fillText(sub, x + CW / 2, y + 47, CW - 24);
     }

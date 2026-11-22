@@ -323,7 +323,7 @@ function photoFrameGeometry() {
 }
 const FRAME_WOOD = 0xc9a06a;
 const MAT_CREAM = 0xf2e9da;
-const PLATE_CREAM = 0xefe4d2;
+const PLATE_DARK = 0x403126;
 const matGeometry = new THREE.PlaneGeometry(1, 1);
 const plateGeometry = new THREE.BoxGeometry(1, 1, 1);
 
@@ -393,7 +393,7 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
         const span = years.length === 2 ? (years[0] === years[1] ? years[0] : `${years[0]}–${years[1]}`) : (years[0] ?? '');
         const sub = [span, code].filter(Boolean).join(' · ');
         const plateY = py - 0.49;
-        plateBoxes.add(px - nx * 0.012, plateY, pz - nz * 0.012, 0.58, 0.155, 0.006, PLATE_CREAM, 1, shell.rotY);
+        plateBoxes.add(px - nx * 0.012, plateY, pz - nz * 0.012, 0.58, 0.155, 0.006, PLATE_DARK, 1, shell.rotY);
         plates.add(pet.name, sub, new THREE.Vector3(px - nx * 0.008, plateY, pz - nz * 0.008), shell.rotY, 0.56, 0.14);
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
       });
