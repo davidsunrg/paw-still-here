@@ -38,19 +38,23 @@ function mapTexture(floor: number) {
   // 地面：Lobby + 大厅
   ctx.fillStyle = '#3a332b';
   ctx.fillRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.fillRect(X(-42.5), Y(-58), 85 * s, 40 * s);
+  ctx.fillRect(X(-39), Y(-58), 78 * s, 40 * s);
   // 中央过道
   ctx.fillStyle = '#4a4135';
   ctx.fillRect(X(-3.4), Y(-58), 6.8 * s, 40 * s);
 
-  // 短墙：6 排 × 左右各 5 块
+  // 短墙：5 排，每侧两组、每组 3 段
   ctx.fillStyle = '#8a7f6d';
-  for (let row = 0; row < 6; row++) {
+  for (let row = 0; row < 5; row++) {
     const z = -22 - row * 6;
+    const shift = row % 2 ? 1.2 : 0;
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const x = side * (5.8 + i * 7.8);
-        ctx.fillRect(X(x - 2.4), Y(z) - 2, 4.8 * s, 4);
+      for (const g of [0, 1]) {
+        const base = side * (10.6 + g * 17.9 + shift);
+        for (const dx of [-4.8, 0, 4.8]) {
+          const x = base + side * dx;
+          ctx.fillRect(X(x - 2.4), Y(z) - 2, 4.8 * s, 4);
+        }
       }
     }
   }
@@ -58,7 +62,7 @@ function mapTexture(floor: number) {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.strokeRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.strokeRect(X(-42.5), Y(-58), 85 * s, 40 * s);
+  ctx.strokeRect(X(-39), Y(-58), 78 * s, 40 * s);
   // Lobby 和大厅之间敞开
   ctx.fillStyle = '#2b2622';
   ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);

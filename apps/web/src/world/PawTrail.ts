@@ -36,7 +36,7 @@ export class PawTrail {
       const x = (i % 2 ? 0.18 : -0.18) + Math.sin(i * 0.6) * 0.12;
       this.pos.push(new THREE.Vector3(origin.x + x, 0.06, origin.z + z));
     }
-    for (let row = 0; row < 6; row++) {
+    for (let row = 0; row < 5; row++) {
       const z = origin.z - 25 - row * 6;
       for (const x of [-24, -16, -8, 8, 16, 24]) {
         this.pos.push(new THREE.Vector3(origin.x + x, 0.06, z));

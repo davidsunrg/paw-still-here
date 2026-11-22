@@ -19,7 +19,7 @@ const BASE = 0x2f2b27;
 const CAP = 0xe2dccf;
 
 /** 大厅：62 × 40m，南边和 Lobby 敞开相接 */
-const HALL = { w: 85, d: 40, h: 5.6 };
+const HALL = { w: 78, d: 40, h: 5.6 };
 const GAP = 0.8;
 const ROW_PITCH = 6;
 
@@ -160,11 +160,11 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   // 顶：把大厅盖起来，和外面的树林、夜空隔开；中间三条天窗光带
   // 没有天花板：头顶是夜空，几串灯横过大厅
   for (const lz of [-24, -36, -48]) {
-    const n = 38;
+    const n = 36;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const y = 4.5 - 0.8 * 4 * t * (1 - t);
-      kit.glowBall(o.x - 41 + t * 82, y, o.z + lz + Math.sin(t * 9 + lz) * 0.06, 0.04, i % 3 ? 0xffd9a0 : 0xfff0d0, 2.6);
+      kit.glowBall(o.x - 37 + t * 74, y, o.z + lz + Math.sin(t * 9 + lz) * 0.06, 0.04, i % 3 ? 0xffd9a0 : 0xfff0d0, 2.6);
     }
   }
 
@@ -213,20 +213,29 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
 
 /** 大厅里的短墙：3 块入口墙 + 6 排 × 10 块 */
 function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[] {
+  const { kit } = w;
   buildHallRoom(w, o, zone);
   const cells = floorCells();
   const shell: ShellCell[] = [];
   let idx = 60;
 
-  // 6 排，每排左右各 5 块；入口正中间是空的，直接走进来
-  for (let row = 0; row < 6; row++) {
+  // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；排与排错开一点
+  for (let row = 0; row < 5; row++) {
     const z = o.z - 22 - row * ROW_PITCH;
+    const shift = row % 2 ? 1.2 : 0;
     for (const side of [-1, 1] as const) {
-      for (let i = 0; i < 5; i++) {
-        const x = o.x + side * (5.8 + i * 7.8);
-        const r = buildModule(w, cells, idx, x, z);
-        shell.push(...r.shell);
-        idx = r.next;
+      for (const g of [0, 1]) {
+        const base = o.x + side * (10.6 + g * 17.9 + shift);
+        for (const dx of [-4.8, 0, 4.8]) {
+          const x = base + side * dx;
+          const r = buildModule(w, cells, idx, x, z);
+          shell.push(...r.shell);
+          idx = r.next;
+        }
+        // 三段之间的竖缝用窄壁柱收一下
+        for (const dx of [-2.4, 2.4]) {
+          kit.box(base + side * dx, MOD.base + MOD.h / 2, z, 0.1, MOD.h, MOD.t + 0.04, 0xe3dccf);
+        }
       }
     }
   }
