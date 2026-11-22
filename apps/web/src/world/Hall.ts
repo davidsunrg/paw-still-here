@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG, ZONES } from '../config';
 import { STR } from '../i18n';
 import { buildCaveEntrance } from './Cave';
+import { buildFloorMap } from './FloorMap';
 import { buildCinemaEntrance } from './Cinema';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
 import { archWall, doorWall, plant, wallStrip } from './parts';
@@ -83,5 +84,6 @@ export function buildHall(w: World) {
   // ---------- 接待台、电梯、总览图 ----------
   buildReception(w, origin);
   buildElevator(w, origin);
+  w.floorMap = buildFloorMap(w, origin);
   buildDoorPlants(w, origin);
 }

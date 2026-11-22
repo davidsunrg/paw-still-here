@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG, ZONES } from '../config';
 import { STR } from '../i18n';
 import type { Gallery } from './Gallery';
+import { buildFloorMap } from './FloorMap';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
 import { wallStrip } from './parts';
 import { buildShortGallery } from './ShortWalls';
@@ -78,6 +79,7 @@ export function buildUpper(w: World): Gallery {
   // ---------- 接待台、电梯、门口植物 ----------
   buildReception(w, origin);
   buildElevator(w, origin);
+  w.upperMap = buildFloorMap(w, origin);
   buildDoorPlants(w, origin);
 
   // ---------- Lobby 左墙 A + 后方短墙大厅 B–H ----------

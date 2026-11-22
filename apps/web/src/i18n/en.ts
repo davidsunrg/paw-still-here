@@ -196,6 +196,7 @@ export const en = {
     title: 'Floor 1 · Lobby',
     floorTitle: (floor: number) => `Floor ${floor} · Lobby`,
     upperTitle: (floor: number) => `Floor ${floor} · Gallery`,
+    hall: 'Hall · short walls',
     tree: 'Tree',
     reception: 'Front desk',
     elevator: 'Elevator',

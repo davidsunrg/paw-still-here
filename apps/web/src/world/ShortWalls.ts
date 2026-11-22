@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
 import { STR } from '../i18n';
 import { bench } from './parts';
-import { plankTexture, textMesh } from './textures';
+import { canvasTexture, makeCanvas, plankTexture, textMesh } from './textures';
 import { createGalleryContent, type Gallery, type ShellCell } from './Gallery';
 import type { World } from './World';
 
@@ -157,31 +157,38 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   w.collide(o.x, z1, HALL.w, T, true);
 
   // 顶：把大厅盖起来，和外面的树林、夜空隔开；中间三条天窗光带
-  const ceiling = HALL.h - 0.1;
-  // 天花板用不受点光源影响的浅色面，避免灯在顶上烧出一块
-  const top = new THREE.Mesh(
-    new THREE.PlaneGeometry(HALL.w, HALL.d).rotateX(Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xcdc5b7, side: THREE.DoubleSide }),
-  );
-  top.position.set(o.x, ceiling, midZ);
-  scene.add(top);
-  // 天花上的横梁，给长厅一点节奏
-  for (let z = z0 - 6; z > z1; z -= 8) {
-    kit.box(o.x, ceiling - 0.12, z, HALL.w, 0.18, 0.3, 0xbdb4a4);
+  // 没有天花板：头顶是夜空，几串灯横过大厅
+  for (const lz of [-24, -36, -48]) {
+    const n = 26;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const y = 4.5 - 0.8 * 4 * t * (1 - t);
+      kit.glowBall(o.x - 29 + t * 58, y, o.z + lz + Math.sin(t * 9 + lz) * 0.06, 0.04, i % 3 ? 0xffd9a0 : 0xfff0d0, 2.6);
+    }
   }
-  // Lobby 敞开处的过梁
-  kit.box(o.x, ceiling, z0, CONFIG.hall.w, 0.24, 0.5, 0xcdc5b7);
 
-  // 尽头的夜景窗：给长厅一个焦点
+  // 尽头的夜景窗：给长厅一个焦点（贴在北墙朝厅内的一面上）
   const winW = 12, winH = 4;
+  const face = z1 + CONFIG.wallT / 2 + 0.03;
+  const [wcanvas, wctx] = makeCanvas(256, 128);
+  const wg = wctx.createLinearGradient(0, 0, 0, 128);
+  wg.addColorStop(0, '#1a2540');
+  wg.addColorStop(1, '#33496e');
+  wctx.fillStyle = wg;
+  wctx.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 70; i++) {
+    wctx.fillStyle = i % 5 ? 'rgba(235,240,255,0.7)' : 'rgba(255,240,210,0.9)';
+    wctx.fillRect(Math.random() * 256, Math.random() * 128, i % 7 ? 1.4 : 2.2, i % 7 ? 1.4 : 2.2);
+  }
   const win = new THREE.Mesh(
     new THREE.PlaneGeometry(winW, winH),
-    new THREE.MeshBasicMaterial({ color: 0x9fb2cf }),
+    new THREE.MeshBasicMaterial({ map: canvasTexture(wcanvas) }),
   );
-  win.position.set(o.x, 2.9, z1 + 0.06);
+  win.position.set(o.x, 2.9, face);
   scene.add(win);
-  kit.box(o.x, 2.9, z1 + 0.04, winW + 0.5, winH + 0.5, 0.06, 0x3a3430);
-  for (const dx of [-3, 0, 3]) kit.box(o.x + dx, 2.9, z1 + 0.07, 0.08, winH, 0.03, 0x3a3430);
+  for (const dy of [-1, 1]) kit.box(o.x, 2.9 + dy * (winH / 2 + 0.07), face + 0.01, winW + 0.5, 0.14, 0.08, 0x3a3430);
+  for (const dx of [-1, 1]) kit.box(o.x + dx * (winW / 2 + 0.07), 2.9, face + 0.01, 0.14, winH + 0.5, 0.08, 0x3a3430);
+  for (const dx of [-3, 0, 3]) kit.box(o.x + dx, 2.9, face + 0.01, 0.08, winH, 0.04, 0x3a3430);
 
   // 灯：短墙之间没有每格灯，只有顶上的几盏
   for (let i = 0; i < 7; i++) w.pointLight(o.x, 3.3, z0 - 3 - i * 5.5, 20, 16, 0xffd9b0);
