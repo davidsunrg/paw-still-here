@@ -87,8 +87,10 @@ function buildWall(
   let idx = start;
   for (const face of [0, Math.PI]) {
     const rotY = face;
-    for (let c = 0; c < cols; c++) {
-      for (let r = 0; r < 4; r++) {
+    // 编号从左上角开始，往右，再下一排；照片也按这个顺序填
+    for (let row = 0; row < 4; row++) {
+      const r = 3 - row;
+      for (let c = 0; c < cols; c++) {
         const meta = cells[idx];
         const size = FRAME[r]!;
         const y = ROW_Y[r]!;
@@ -109,7 +111,7 @@ function buildWall(
             ledge: new THREE.Vector3(mx + bax, 0.04, mz + baz),
             frame: color,
             size,
-            no: (face === 0 ? 0 : 48) + c * 4 + r + 1,
+            no: (face === 0 ? 0 : 48) + row * cols + c + 1,
           });
         }
         idx++;
