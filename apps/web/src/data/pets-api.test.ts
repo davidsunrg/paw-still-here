@@ -33,7 +33,7 @@ describe('gallery merge', () => {
   it('replaces only the real slot and keeps deterministic sample IDs elsewhere', () => {
     const real = dto(2);
     applyGalleryFromApi([real]);
-    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount + 1);
+    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount);
     expect(PETS[2]?.id).toBe(real.id);
     expect(PETS[0]?.id).toBe('pet-sample-1');
     expect(PETS[2]?.canManage).toBe(true);
@@ -52,10 +52,12 @@ describe('gallery merge', () => {
     expect(PETS[0]?.name).toBe(original[0]?.name);
   });
 
-  it('spreads samples over the first floor and leaves the rest empty', () => {
+  it('fills samples from the first slot in order and leaves the rest empty', () => {
     applyGalleryFromApi([]);
     expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount);
-    expect(PETS[1]).toBeUndefined();
+    expect(PETS[0]?.id).toBe('pet-sample-1');
+    expect(PETS[1]?.id).toBe('pet-sample-2');
+    expect(PETS[CONFIG.petCount]).toBeUndefined();
     expect(PETS[FLOOR_CAPACITY]).toBeUndefined();
   });
 });

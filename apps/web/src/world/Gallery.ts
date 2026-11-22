@@ -3,7 +3,7 @@ import { CONFIG, ZONES } from '../config';
 import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
 import { store } from '../data/store';
 import { STR } from '../i18n';
-import { LabelBatch, PhotoBatch } from './Batches';
+import { LabelBatch, PhotoBatch, TagBatch } from './Batches';
 import { TRACE } from './gifts';
 import { plankTexture, textMesh } from './textures';
 import type { SlotInfo, World } from './World';
@@ -291,12 +291,13 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
 
 /** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
-  let active: { photos: PhotoBatch; labels: LabelBatch; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
+  let active: { photos: PhotoBatch; labels: LabelBatch; tags: TagBatch; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
 
   const disposeActive = () => {
     if (!active) return;
     active.photos.dispose();
     active.labels.dispose();
+    active.tags.dispose();
     active.traces.dispose();
     active = null;
   };
@@ -306,17 +307,34 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
       disposeActive();
       const photos = new PhotoBatch();
       const labels = new LabelBatch();
+      const tags = new TagBatch();
       const slots = new Map<string, SlotInfo>();
       shellCells.forEach((shell, i) => {
         const pet = pets[i];
         if (!pet) return;
         const entry = photos.add(pet, shell.photoAt, shell.rotY, shell.size, shell.size);
+        // 格号在照片右下角；没照片的格子就是空墙，不印号
+        const right = shell.size / 2 - 0.12;
+        const nx = Math.sin(shell.rotY);
+        const nz = Math.cos(shell.rotY);
+        tags.add(
+          String(shell.no),
+          new THREE.Vector3(
+            shell.photoAt.x + Math.cos(shell.rotY) * right + nx * 0.002,
+            shell.photoAt.y - shell.size / 2 + 0.07,
+            shell.photoAt.z - Math.sin(shell.rotY) * right + nz * 0.002,
+          ),
+          shell.rotY,
+          0.2,
+          0.1,
+        );
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
       });
       photos.build(w.scene);
       labels.build(w.scene);
+      tags.build(w.scene);
       const traces = buildTraces(w, pets, slots);
-      active = { photos, labels, slots, traces };
+      active = { photos, labels, tags, slots, traces };
       return { photos, labels, slots };
     },
     unload() {

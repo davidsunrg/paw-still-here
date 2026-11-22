@@ -119,14 +119,11 @@ export function buildSamplePetAtSlot(slot: number): Pet {
   };
 }
 
-/** API 不可用时的示例集：数量由 CONFIG.petCount 决定，均匀铺在第一层，不要挤在入口 */
+/** API 不可用时的示例集：数量由 CONFIG.petCount 决定，从第一层 0 号格开始按顺序铺，后面空着 */
 export function buildOfflineGallery(): Pet[] {
-  const count = Math.min(CONFIG.petCount, GALLERY_CAPACITY);
+  const count = Math.min(CONFIG.petCount, FLOOR_CAPACITY);
   const pets: Pet[] = [];
-  for (let i = 0; i < count; i++) {
-    const slot = Math.min(FLOOR_CAPACITY - 1, Math.floor((i * FLOOR_CAPACITY) / count));
-    pets[slot] = buildSamplePetAtSlot(slot);
-  }
+  for (let i = 0; i < count; i++) pets[i] = buildSamplePetAtSlot(i);
   return pets;
 }
 
