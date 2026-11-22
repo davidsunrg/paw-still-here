@@ -27,6 +27,10 @@ export const RITUAL_VARIANTS: Record<RitualKind, number> = { river: 4, sky: 3, f
 /** 一封信最长多少字；同一个人一天最多给同一只宠物写几封 */
 export const LETTER_MAX = 300;
 export const LETTERS_PER_DAY = 5;
+/** 对信的回话：一条多长、每人每天几条；爱心每人每天几颗 */
+export const REPLY_MAX = 120;
+export const REPLIES_PER_DAY = 3;
+export const HEARTS_PER_DAY = 10;
 
 /** 数据里仍按 A–H 分段存 section / cell，访客看到的是墙号和格号；8 段各 240 格 */
 export const SECTION_CELLS = [240, 240, 240, 240, 240, 240, 240, 240] as const;

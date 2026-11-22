@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LETTER_MAX, PHOTO_ROLE, RITUAL_KINDS, SPECIES, TRIBUTE_KINDS } from './constants';
+import { LETTER_MAX, PHOTO_ROLE, REPLY_MAX, RITUAL_KINDS, SPECIES, TRIBUTE_KINDS } from './constants';
 
 const isoDate = z
   .string()
@@ -75,13 +75,29 @@ export const hallDtoSchema = z.object({
   limits: z.object({ river: count, sky: count, fire: count }),
 });
 
-export const letterDtoSchema = z.object({
+export const letterReplyDtoSchema = z.object({
   id: z.string().uuid(),
   text: z.string(),
   createdAt: z.number(),
   /** 是不是当前访客写的 */
   mine: z.boolean(),
 });
+
+export const letterDtoSchema = z.object({
+  id: z.string().uuid(),
+  text: z.string(),
+  createdAt: z.number(),
+  /** 是不是当前访客写的 */
+  mine: z.boolean(),
+  /** 这颗心是不是当前访客送的 */
+  hearted: z.boolean(),
+  hearts: z.number().int().nonnegative(),
+  /** 只有一层回话，新的在后 */
+  replies: z.array(letterReplyDtoSchema),
+});
+
+export const createReplySchema = z.object({ text: z.string().trim().min(1).max(REPLY_MAX) });
+export const heartDtoSchema = z.object({ hearts: z.number().int().nonnegative(), hearted: z.boolean() });
 
 /** 进入纪念角时读的详情：总数、每种礼物最近若干件的外观（旧的在前）、最近的信（新的在前） */
 export const petTributesDtoSchema = z.object({
@@ -129,4 +145,7 @@ export type HallDto = z.infer<typeof hallDtoSchema>;
 export type CreateLetterInput = z.infer<typeof createLetterSchema>;
 export type TributeDto = z.infer<typeof tributeDtoSchema>;
 export type LetterDto = z.infer<typeof letterDtoSchema>;
+export type LetterReplyDto = z.infer<typeof letterReplyDtoSchema>;
+export type CreateReplyInput = z.infer<typeof createReplySchema>;
+export type HeartDto = z.infer<typeof heartDtoSchema>;
 export type PetTributesDto = z.infer<typeof petTributesDtoSchema>;

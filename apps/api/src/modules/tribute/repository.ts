@@ -1,7 +1,7 @@
 import { TRIBUTE_KINDS, type RitualKind, type TributeCounts, type TributeKind } from '@paw/shared';
-import { and, desc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
-import { gesture, letter } from '../../db/schema';
+import { gesture, letter, letterHeart, letterHide, letterReply } from '../../db/schema';
 
 export type TributeRow = {
   id: string;
@@ -26,6 +26,14 @@ export type RitualRow = {
 export type LetterRow = {
   id: string;
   petId: string;
+  userId: string;
+  text: string;
+  createdAt: Date;
+};
+
+export type ReplyRow = {
+  id: string;
+  letterId: string;
   userId: string;
   text: string;
   createdAt: Date;
@@ -122,6 +130,99 @@ export function createTributeRepository(db: Db) {
       for (const row of rituals) if (row.petId) out.set(row.petId, Number(row.light));
       for (const row of letters) out.set(row.petId, (out.get(row.petId) ?? 0) + Number(row.c) * 2);
       return out;
+    },
+
+    /** 一封信的爱心总数、以及这位访客送没送过 */
+    async heartsFor(letterIds: string[], viewerId?: string | null): Promise<Map<string, { count: number; hearted: boolean }>> {
+      if (!letterIds.length) return new Map();
+      const [counts, mine] = await Promise.all([
+        db
+          .select({ letterId: letterHeart.letterId, c: sql<number>`count(*)` })
+          .from(letterHeart)
+          .where(inArray(letterHeart.letterId, letterIds))
+          .groupBy(letterHeart.letterId),
+        viewerId
+          ? db
+              .select({ letterId: letterHeart.letterId })
+              .from(letterHeart)
+              .where(and(inArray(letterHeart.letterId, letterIds), eq(letterHeart.userId, viewerId)))
+          : Promise.resolve([] as Array<{ letterId: string }>),
+      ]);
+      const out = new Map<string, { count: number; hearted: boolean }>();
+      for (const row of counts) out.set(row.letterId, { count: Number(row.c), hearted: false });
+      for (const row of mine) {
+        const hit = out.get(row.letterId) ?? { count: 0, hearted: false };
+        hit.hearted = true;
+        out.set(row.letterId, hit);
+      }
+      return out;
+    },
+
+    /** 每封信的回话，新的在后 */
+    async repliesFor(letterIds: string[]): Promise<Map<string, ReplyRow[]>> {
+      if (!letterIds.length) return new Map();
+      const rows = await db
+        .select()
+        .from(letterReply)
+        .where(inArray(letterReply.letterId, letterIds))
+        .orderBy(asc(letterReply.createdAt));
+      const out = new Map<string, ReplyRow[]>();
+      for (const row of rows) {
+        const list = out.get(row.letterId) ?? [];
+        list.push(row);
+        out.set(row.letterId, list);
+      }
+      return out;
+    },
+
+    /** 这位访客举报过、不该再看到的信 */
+    async hiddenFor(letterIds: string[], viewerId?: string | null): Promise<Set<string>> {
+      if (!viewerId || !letterIds.length) return new Set();
+      const rows = await db
+        .select({ letterId: letterHide.letterId })
+        .from(letterHide)
+        .where(and(eq(letterHide.userId, viewerId), inArray(letterHide.letterId, letterIds)));
+      return new Set(rows.map((row) => row.letterId));
+    },
+
+    async addHeart(userId: string, letterId: string, at: Date) {
+      await db.insert(letterHeart).values({ userId, letterId, createdAt: at }).onConflictDoNothing();
+    },
+
+    async removeHeart(userId: string, letterId: string) {
+      await db.delete(letterHeart).where(and(eq(letterHeart.userId, userId), eq(letterHeart.letterId, letterId)));
+    },
+
+    async heartCount(letterId: string): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(letterHeart)
+        .where(eq(letterHeart.letterId, letterId));
+      return Number(row?.c ?? 0);
+    },
+
+    async countHeartsSince(userId: string, since: Date): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(letterHeart)
+        .where(and(eq(letterHeart.userId, userId), gte(letterHeart.createdAt, since)));
+      return Number(row?.c ?? 0);
+    },
+
+    async insertReply(row: ReplyRow) {
+      await db.insert(letterReply).values(row);
+    },
+
+    async countRepliesSince(userId: string, since: Date): Promise<number> {
+      const [row] = await db
+        .select({ c: sql<number>`count(*)` })
+        .from(letterReply)
+        .where(and(eq(letterReply.userId, userId), gte(letterReply.createdAt, since)));
+      return Number(row?.c ?? 0);
+    },
+
+    async hideLetter(userId: string, letterId: string, at: Date) {
+      await db.insert(letterHide).values({ userId, letterId, createdAt: at }).onConflictDoNothing();
     },
 
     async recentLetters(petId: string, limit: number): Promise<LetterRow[]> {

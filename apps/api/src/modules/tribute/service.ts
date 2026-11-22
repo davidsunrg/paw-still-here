@@ -1,11 +1,15 @@
 import {
+  HEARTS_PER_DAY,
   LETTERS_PER_DAY,
+  REPLIES_PER_DAY,
   RITUAL_LIMITS,
   RITUAL_VARIANTS,
   TRIBUTE_KINDS,
   TRIBUTE_VARIANTS,
   type HallDto,
+  type HeartDto,
   type LetterDto,
+  type LetterReplyDto,
   type PetTributesDto,
   type RitualDto,
   type RitualKind,
@@ -14,7 +18,7 @@ import {
 } from '@paw/shared';
 import { err, errorChainMatches } from '../../lib/errors';
 import type { PetRepository } from '../pet/repository';
-import type { LetterRow, TributeRepository } from './repository';
+import type { LetterRow, ReplyRow, TributeRepository } from './repository';
 
 /** 详情里每种礼物最多带回多少件的外观、最多带回多少封信 */
 const GIFTS_SHOWN = 60;
@@ -27,8 +31,30 @@ function dayOf(ms: number) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-function toLetterDto(row: LetterRow, viewerUserId?: string | null): LetterDto {
-  return { id: row.id, text: row.text, createdAt: row.createdAt.getTime(), mine: !!viewerUserId && row.userId === viewerUserId };
+function toReplyDto(row: ReplyRow, viewerUserId?: string | null): LetterReplyDto {
+  return {
+    id: row.id,
+    text: row.text,
+    createdAt: row.createdAt.getTime(),
+    mine: !!viewerUserId && row.userId === viewerUserId,
+  };
+}
+
+function toLetterDto(
+  row: LetterRow,
+  viewerUserId: string | null | undefined,
+  heart: { count: number; hearted: boolean } | undefined,
+  replies: ReplyRow[],
+): LetterDto {
+  return {
+    id: row.id,
+    text: row.text,
+    createdAt: row.createdAt.getTime(),
+    mine: !!viewerUserId && row.userId === viewerUserId,
+    hearted: heart?.hearted ?? false,
+    hearts: heart?.count ?? 0,
+    replies: replies.map((reply) => toReplyDto(reply, viewerUserId)),
+  };
 }
 
 function isDailyViolation(error: unknown) {
@@ -59,7 +85,17 @@ export function createTributeService(
       const gifts = { flower: [], candle: [], snack: [], toy: [] } as PetTributesDto['gifts'];
       // 查出来新的在前；摆进纪念角时按放入的先后，旧的在前
       TRIBUTE_KINDS.forEach((kind, i) => (gifts[kind] = [...(variants[i] ?? [])].reverse()));
-      return { counts, gifts, letters: letters.map((row) => toLetterDto(row, viewerUserId)), fresh };
+      // 举报过的信对这位访客不再出现
+      const hidden = await repo.hiddenFor(letters.map((row) => row.id), viewerUserId);
+      const visible = letters.filter((row) => !hidden.has(row.id));
+      const ids = visible.map((row) => row.id);
+      const [hearts, replies] = await Promise.all([repo.heartsFor(ids, viewerUserId), repo.repliesFor(ids)]);
+      return {
+        counts,
+        gifts,
+        letters: visible.map((row) => toLetterDto(row, viewerUserId, hearts.get(row.id), replies.get(row.id) ?? [])),
+        fresh,
+      };
     },
 
     async give(userId: string, petId: string, kind: TributeKind): Promise<TributeDto> {
@@ -116,6 +152,40 @@ export function createTributeService(
       };
     },
 
+    /** 送 / 收回一颗爱心；每天最多 HEARTS_PER_DAY 颗 */
+    async heart(userId: string, letterId: string, on: boolean): Promise<HeartDto> {
+      const row = await repo.getLetter(letterId);
+      if (!row) throw err.notFound('letter_not_found');
+      const now = clock.now();
+      if (on) {
+        const dayStart = new Date(`${dayOf(now)}T00:00:00.000Z`);
+        if ((await repo.countHeartsSince(userId, dayStart)) >= HEARTS_PER_DAY) throw err.conflict('heart_limit');
+        await repo.addHeart(userId, letterId, new Date(now));
+      } else {
+        await repo.removeHeart(userId, letterId);
+      }
+      return { hearts: await repo.heartCount(letterId), hearted: on };
+    },
+
+    /** 回一句话：只有一层，每天最多 REPLIES_PER_DAY 条 */
+    async reply(userId: string, letterId: string, text: string): Promise<LetterReplyDto> {
+      const row = await repo.getLetter(letterId);
+      if (!row) throw err.notFound('letter_not_found');
+      const now = clock.now();
+      const dayStart = new Date(`${dayOf(now)}T00:00:00.000Z`);
+      if ((await repo.countRepliesSince(userId, dayStart)) >= REPLIES_PER_DAY) throw err.conflict('reply_limit');
+      const reply: ReplyRow = { id: crypto.randomUUID(), letterId, userId, text, createdAt: new Date(now) };
+      await repo.insertReply(reply);
+      return toReplyDto(reply, userId);
+    },
+
+    /** 举报 / 屏蔽：这封信对这位访客不再显示 */
+    async report(userId: string, letterId: string): Promise<void> {
+      const row = await repo.getLetter(letterId);
+      if (!row) throw err.notFound('letter_not_found');
+      await repo.hideLetter(userId, letterId, new Date(clock.now()));
+    },
+
     async writeLetter(userId: string, petId: string, text: string): Promise<LetterDto> {
       await requirePet(petId);
       const now = clock.now();
@@ -123,7 +193,7 @@ export function createTributeService(
       if ((await repo.countLettersSince(petId, userId, dayStart)) >= LETTERS_PER_DAY) throw err.conflict('letter_limit');
       const row: LetterRow = { id: crypto.randomUUID(), petId, userId, text, createdAt: new Date(now) };
       await repo.insertLetter(row);
-      return toLetterDto(row, userId);
+      return toLetterDto(row, userId, undefined, []);
     },
 
     /** 写信的人自己，或者这只宠物的主人，可以把信拿掉 */

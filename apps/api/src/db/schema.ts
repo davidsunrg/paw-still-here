@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey().notNull(),
@@ -166,5 +166,60 @@ export const letter = sqliteTable(
   },
   (t) => ({
     petIdx: index('letter_pet_idx').on(t.petId, t.createdAt),
+  }),
+);
+
+/** 给一封信送的爱心：一个人对一封信只有一颗 */
+export const letterHeart = sqliteTable(
+  'letter_heart',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    letterId: text('letter_id')
+      .notNull()
+      .references(() => letter.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.letterId] }),
+    letterIdx: index('letter_heart_letter_idx').on(t.letterId),
+  }),
+);
+
+/** 回一句话：只有一层，新的在后 */
+export const letterReply = sqliteTable(
+  'letter_reply',
+  {
+    id: text('id').primaryKey().notNull(),
+    letterId: text('letter_id')
+      .notNull()
+      .references(() => letter.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => ({
+    letterIdx: index('letter_reply_letter_idx').on(t.letterId, t.createdAt),
+  }),
+);
+
+/** 举报之后这封信对这位访客不再显示；行数也是给以后审核看的信号 */
+export const letterHide = sqliteTable(
+  'letter_hide',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    letterId: text('letter_id')
+      .notNull()
+      .references(() => letter.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.letterId] }),
+    letterIdx: index('letter_hide_letter_idx').on(t.letterId),
   }),
 );

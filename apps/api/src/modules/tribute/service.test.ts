@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TributeCounts, TributeKind } from '@paw/shared';
 import type { PetRepository } from '../pet/repository';
-import { emptyCounts, type LetterRow, type RitualRow, type TributeRepository, type TributeRow } from './repository';
+import { emptyCounts, type LetterRow, type ReplyRow, type RitualRow, type TributeRepository, type TributeRow } from './repository';
 import { createTributeService } from './service';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,6 +12,10 @@ function setup() {
   const tributes: TributeRow[] = [];
   const rituals: RitualRow[] = [];
   const letters: LetterRow[] = [];
+  /** key 是 user:letter */
+  const hearts = new Map<string, number>();
+  const replies: ReplyRow[] = [];
+  const hidden = new Set<string>();
   const clock = { at: T0, roll: 0 };
 
   const repo = {
@@ -63,6 +67,52 @@ function setup() {
     },
     async countRitualsSince(kind: string, fromDay: string) {
       return rituals.filter((row) => row.kind === kind && row.day >= fromDay).length;
+    },
+    async heartsFor(letterIds: string[], viewerId?: string | null) {
+      const out = new Map<string, { count: number; hearted: boolean }>();
+      for (const id of letterIds) out.set(id, { count: 0, hearted: false });
+      for (const [key, at] of hearts) {
+        const [userId, letterId] = key.split(':');
+        void at;
+        const hit = out.get(letterId!);
+        if (!hit) continue;
+        hit.count++;
+        if (userId === viewerId) hit.hearted = true;
+      }
+      return out;
+    },
+    async repliesFor(letterIds: string[]) {
+      const out = new Map<string, ReplyRow[]>();
+      for (const row of replies.filter((r) => letterIds.includes(r.letterId))) {
+        const list = out.get(row.letterId) ?? [];
+        list.push(row);
+        out.set(row.letterId, list);
+      }
+      return out;
+    },
+    async hiddenFor(letterIds: string[], viewerId?: string | null) {
+      return new Set(letterIds.filter((id) => hidden.has(`${viewerId}:${id}`)));
+    },
+    async addHeart(userId: string, letterId: string, at: Date) {
+      hearts.set(`${userId}:${letterId}`, at.getTime());
+    },
+    async removeHeart(userId: string, letterId: string) {
+      hearts.delete(`${userId}:${letterId}`);
+    },
+    async heartCount(letterId: string) {
+      return [...hearts.keys()].filter((key) => key.endsWith(`:${letterId}`)).length;
+    },
+    async countHeartsSince(userId: string, since: Date) {
+      return [...hearts].filter(([key, at]) => key.startsWith(`${userId}:`) && at >= since.getTime()).length;
+    },
+    async insertReply(row: ReplyRow) {
+      replies.push(row);
+    },
+    async countRepliesSince(userId: string, since: Date) {
+      return replies.filter((row) => row.userId === userId && row.createdAt >= since).length;
+    },
+    async hideLetter(userId: string, letterId: string) {
+      hidden.add(`${userId}:${letterId}`);
     },
     async countLettersSince(petId: string, userId: string, since: Date) {
       return letters.filter((row) => row.petId === petId && row.userId === userId && row.createdAt >= since).length;
@@ -185,6 +235,50 @@ describe('summary', () => {
 
     const summary = await service.summary('pet-1', 'owner', lastSeen);
     expect(summary.fresh).toEqual({ flower: 1, candle: 0, snack: 0, toy: 0, letter: 1 });
+  });
+});
+
+describe('hearts, replies and reports', () => {
+  it('keeps one heart per visitor per letter and shows the viewer\'s own', async () => {
+    const { service } = setup();
+    const letter = await service.writeLetter('author', 'pet-1', 'hi');
+    await service.heart('a', letter.id, true);
+    await service.heart('a', letter.id, true);
+    await expect(service.heart('b', letter.id, true)).resolves.toEqual({ hearts: 2, hearted: true });
+    await expect(service.heart('b', letter.id, false)).resolves.toEqual({ hearts: 1, hearted: false });
+    const [card] = (await service.summary('pet-1', 'a')).letters;
+    expect(card).toMatchObject({ hearts: 1, hearted: true });
+  });
+
+  it('caps hearts and replies per day', async () => {
+    const { service } = setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 11; i++) ids.push((await service.writeLetter(`author-${i}`, 'pet-1', `letter ${i}`)).id);
+    for (let i = 0; i < 10; i++) await service.heart('a', ids[i]!, true);
+    await expect(service.heart('a', ids[10]!, true)).rejects.toMatchObject({ code: 'heart_limit', status: 409 });
+
+    await service.reply('a', ids[0]!, 'one');
+    await service.reply('a', ids[0]!, 'two');
+    await service.reply('a', ids[0]!, 'three');
+    await expect(service.reply('a', ids[0]!, 'four')).rejects.toMatchObject({ code: 'reply_limit' });
+  });
+
+  it('hides a reported letter only for the visitor who reported it', async () => {
+    const { service } = setup();
+    const letter = await service.writeLetter('author', 'pet-1', 'reported');
+    await service.report('a', letter.id);
+    expect((await service.summary('pet-1', 'a')).letters).toHaveLength(0);
+    expect((await service.summary('pet-1', 'b')).letters).toHaveLength(1);
+  });
+
+  it('returns replies oldest first with the viewer\'s own marked', async () => {
+    const { service, clock } = setup();
+    const letter = await service.writeLetter('author', 'pet-1', 'hi');
+    await service.reply('a', letter.id, 'first');
+    clock.at += 1000;
+    await service.reply('b', letter.id, 'second');
+    const [card] = (await service.summary('pet-1', 'b')).letters;
+    expect(card?.replies.map((reply) => [reply.text, reply.mine])).toEqual([['first', false], ['second', true]]);
   });
 });
 
