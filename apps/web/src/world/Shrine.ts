@@ -117,7 +117,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 /** 单宠物视角：独立场景里的展示柜，玻璃门向两边打开 */
 export class Shrine {
   readonly scene = new THREE.Scene();
-  readonly center = new THREE.Vector3(0, S.y + 0.36, 0);
+  readonly center = new THREE.Vector3(0, S.y + 0.16, 0);
   readonly normal = new THREE.Vector3(0, 0, 1);
   entry: PhotoEntry | null = null;
 
