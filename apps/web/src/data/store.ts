@@ -347,18 +347,37 @@ export const store = {
     if (!state.social.hidden.includes(id)) state.social.hidden.push(id);
     save();
   },
-  /** 记下做过一次室外仪式（放河灯 / 烧信）。河灯可以不写给某一只，这时 petId 记空字符串 */
-  addRite(kind: RiteKind, pet: Pet | null) {
-    state.rites[kind].push({ petId: pet?.id ?? '', time: Date.now() });
+  /**
+   * 记下做过一次室外仪式（放河灯 / 烧信）。河灯可以不写给某一只，这时 petId 记空字符串。
+   * 联得上服务端、又是真实宠物（或不写给谁）时同步到服务器；被次数上限拦下就把本机这条也拿掉。
+   */
+  addRite(kind: RiteKind, pet: Pet | null): Promise<void> {
+    const row: Rite = { petId: pet?.id ?? '', time: Date.now() };
+    state.rites[kind].push(row);
     save();
+    if (!tributes.online || (pet && !pet.isReal)) return Promise.resolve();
+    return tributes.rite(kind, pet?.id).then(
+      () => undefined,
+      (error) => {
+        const at = state.rites[kind].lastIndexOf(row);
+        if (at >= 0) state.rites[kind].splice(at, 1);
+        save();
+        throw error;
+      },
+    );
   },
-  riteCount(kind: RiteKind, pet: Pet) {
-    return state.rites[kind].filter((r) => r.petId === pet.id).length;
-  },
-  addLantern() {
+  addLantern(pet: Pet | null = null): Promise<void> {
     state.lanterns++;
     save();
-    return state.lanterns;
+    if (!tributes.online) return Promise.resolve();
+    return tributes.rite('sky', pet?.isReal ? pet.id : undefined).then(
+      () => undefined,
+      (error) => {
+        state.lanterns = Math.max(0, state.lanterns - 1);
+        save();
+        throw error;
+      },
+    );
   },
 };
 

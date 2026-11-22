@@ -127,6 +127,21 @@ export const en = {
   riverToast: (name: string) => `The lantern for ${name} is on the water, glowing`,
   /** 没有写给某一只的河灯 */
   riverToastPlain: 'Your lantern is on the water, glowing',
+  /** 河灯 / 孔明灯弹窗上的一行：今天河上多少盏、自己还能放几盏 */
+  riverNote: (total: number, left: number | null) =>
+    left === null
+      ? `${total} lanterns are on the river today.`
+      : left > 0
+        ? `${total} lanterns are on the river today. You can release ${left} more.`
+        : `${total} lanterns are on the river today. You have released yours — come back tomorrow.`,
+  lanternNote: (total: number, left: number | null) =>
+    left === null
+      ? `${total} lanterns have gone up this month.`
+      : left > 0
+        ? `${total} lanterns have gone up this month. You can send ${left} more today.`
+        : `${total} lanterns have gone up this month. You have sent yours — come back tomorrow.`,
+  riteLimit: 'That is as many as today allows. Come back tomorrow.',
+  riteFailed: 'That did not go through. Please try again.',
 
   giftFlower: 'Flower',
   giftCandle: 'Candle',

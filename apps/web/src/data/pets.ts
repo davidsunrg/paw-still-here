@@ -26,6 +26,8 @@ export interface Pet {
   /** 有序相册的上传 ID 与公开地址 */
   photoUploads?: Array<{ uploadId: string; url: string }>;
   message?: string;
+  /** 所有人给它的心意合计；星图和柜子的暖光用，不显示成等级 */
+  light?: number;
   flowers: number;
   candles: number;
   floor: number;

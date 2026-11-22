@@ -33,6 +33,7 @@ export function petFromDto(dto: PetDto): Pet {
     photos: gallery.length ? gallery.map((p) => p.publicUrl) : undefined,
     photoUploads: gallery.length ? gallery.map((p) => ({ uploadId: p.uploadId, url: p.publicUrl })) : undefined,
     message: dto.message ?? undefined,
+    light: dto.light,
     flowers: 0,
     candles: 0,
     floor,

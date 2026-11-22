@@ -1,6 +1,6 @@
 import type { PetDto } from '@paw/shared';
 import { prepareApp } from './api/bootstrap';
-import { apiFetch } from './api/client';
+import { ApiError, apiFetch } from './api/client';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -133,11 +133,17 @@ const ui = new UI({
       else player.teleport(0, -2.2, 0);
     });
   },
-  onLantern(text) {
-    // 孔明灯从平台的桌面上方升起
-    world.sky.launch(LANTERN_LAUNCH.clone(), text);
-    store.addLantern();
-    audio.chime(true);
+  onLantern(text, pet) {
+    // 孔明灯从平台的桌面上方升起；服务器收下之后才真的升空
+    store.addLantern(pet).then(
+      () => {
+        world.sky.launch(LANTERN_LAUNCH.clone(), text);
+        audio.chime(true);
+        ui.toast(STR.lanternToast);
+        void refreshHall();
+      },
+      riteError,
+    );
   },
   onToggleSound() {
     audio.setMuted(!audio.muted);
@@ -182,16 +188,28 @@ const ui = new UI({
     ui.openRite(kind, pet);
   },
   onBurnLetter(pet) {
-    store.addRite('fire', pet);
-    // 信从小人手里飞向火堆
-    world.bonfire.burn(inFront(0.35, 1.0));
-    audio.chime(false);
+    store.addRite('fire', pet).then(
+      () => {
+        // 信从小人手里飞向火堆
+        world.bonfire.burn(inFront(0.35, 1.0));
+        audio.chime(false);
+        ui.toast(STR.fireToast(pet.name));
+        void refreshHall();
+      },
+      riteError,
+    );
   },
   onRiverLantern(pet) {
-    store.addRite('river', pet);
-    // 坐在船上放的：灯从船边落到水面上；其它时候从码头放
-    if (!(inRide && world.ride.float(pet?.name ?? ''))) world.river.launch(pet?.name ?? '');
-    audio.chime(true);
+    store.addRite('river', pet).then(
+      () => {
+        // 坐在船上放的：灯从船边落到水面上；其它时候从码头放
+        if (!(inRide && world.ride.float(pet?.name ?? ''))) world.river.launch(pet?.name ?? '');
+        audio.chime(true);
+        ui.toast(pet ? STR.riverToast(pet.name) : STR.riverToastPlain);
+        void refreshHall();
+      },
+      riteError,
+    );
   },
   onLetter(pet, here) {
     // 写了一封信：树上多一块自己的木牌；写给某一只的，它相框下面的数字跟着变，正开着它的纪念角时信落在台面上
@@ -797,6 +815,21 @@ function frame() {
   else renderer.render(renderPass.scene, camera);
 }
 
+/** 河灯 / 孔明灯 / 烧信被服务端拒绝时：统一的提示 */
+function riteError(error: unknown) {
+  if (error instanceof ApiError && error.code === 'rite_limit') ui.toast(STR.riteLimit);
+  else ui.toast(STR.riteFailed);
+}
+
+/** 今天的河灯、这个月的孔明灯有多少盏，自己还剩几次 */
+async function refreshHall() {
+  try {
+    ui.setHall(await tributes.hall());
+  } catch {
+    ui.setHall(null);
+  }
+}
+
 // ---------- 启动 ----------
 async function boot() {
   quality = ui.isTouch ? 'low' : 'high';
@@ -823,6 +856,7 @@ async function boot() {
   // 等第一帧（着色器编译）结束后再显示入口按钮
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
   ui.ready();
+  if (bootstrap.apiOnline) void refreshHall();
 
   // 专属链接 /p/<名字>：入口按钮写它的名字，按下后直接到它那里
   const token = linkToken(location.pathname, location.search);

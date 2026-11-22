@@ -1,9 +1,12 @@
 import {
   TRIBUTE_KINDS,
   TRIBUTE_VARIANTS,
+  type HallDto,
   type LetterDto,
   type PetDto,
   type PetTributesDto,
+  type RitualDto,
+  type RitualKind,
   type TributeCounts,
   type TributeDto,
   type TributeKind,
@@ -25,6 +28,9 @@ interface Entry {
 }
 
 const cache = new Map<string, Entry>();
+
+/** 读到过服务端的宠物列表之后，仪式才有地方记 */
+let online = false;
 
 /** 今天（UTC，和服务器算「一天一次」用的是同一天）已经给谁放过哪种礼物：不用等服务器拒绝就知道 */
 const GIVEN_KEY = 'jinian:given';
@@ -64,7 +70,26 @@ function entry(petId: string): Entry {
 export const tributes = {
   /** 照片墙读进来之后：记下每只宠物的数量 */
   seed(dtos: PetDto[]) {
+    online = true;
     for (const dto of dtos) entry(dto.id).counts = { ...dto.tributes };
+  },
+
+  /** 服务端连得上吗：离线时河灯、孔明灯只留在本机 */
+  get online() {
+    return online;
+  },
+
+  /** 河灯 / 孔明灯 / 烧信：只上传“做了什么”，文字永远不传 */
+  async rite(kind: RitualKind, petId?: string): Promise<RitualDto> {
+    return apiFetch<RitualDto>('/api/rituals', {
+      method: 'POST',
+      body: JSON.stringify({ kind, ...(petId ? { petId } : {}) }),
+    });
+  },
+
+  /** 今天河上多少盏、本月孔明灯多少盏、自己还剩几次 */
+  async hall(): Promise<HallDto> {
+    return apiFetch<HallDto>('/api/hall');
   },
 
   counts(petId: string): TributeCounts {

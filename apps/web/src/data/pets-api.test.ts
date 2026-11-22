@@ -20,6 +20,7 @@ function dto(slot: number): PetDto {
     birthDate: null,
     passedDate: null,
     message: null,
+    light: 0,
     photos: [
       { id: crypto.randomUUID(), uploadId: mainUploadId, publicUrl: 'https://cdn.test/main', role: 'main', position: 0 },
       { id: crypto.randomUUID(), uploadId: galleryUploadId, publicUrl: 'https://cdn.test/gallery', role: 'gallery', position: 1 },

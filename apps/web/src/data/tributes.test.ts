@@ -13,6 +13,7 @@ function dto(id: string, flower = 0): PetDto {
     birthDate: null,
     passedDate: null,
     message: null,
+    light: 0,
     photos: [],
     tributes: { flower, candle: 0, snack: 0, toy: 0, letter: 0 },
     isReal: true,
@@ -29,6 +30,15 @@ describe('tributes cache', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+  });
+
+  it('posts a ritual without any text', async () => {
+    fetchMock.mockResolvedValue(respond(201, { kind: 'river', variant: 2 }));
+    await expect(tributes.rite('river', 'pet-1')).resolves.toEqual({ kind: 'river', variant: 2 });
+    expect(fetchMock).toHaveBeenCalledWith('/api/rituals', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ kind: 'river', petId: 'pet-1' }),
+    }));
   });
 
   it('shows as many gifts as the wall count before details are loaded', () => {

@@ -1,7 +1,7 @@
 import { albumOf, petById, PETS, SECTIONS, type Pet } from '../data/pets';
 import { petPath } from '../data/share-link';
 import { wallAddress, wallCode } from '../data/grid';
-import type { PetDto } from '@paw/shared';
+import type { HallDto, PetDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
 import { tributes } from '../data/tributes';
@@ -18,7 +18,7 @@ type PickKind = RiteKind | 'lantern' | 'post';
 export interface UIHooks {
   onEnter(): void;
   onTeleport(target: TeleportTarget): void;
-  onLantern(text: string): void;
+  onLantern(text: string, pet: Pet | null): void;
   /** 返回切换后的静音状态 */
   onToggleSound(): boolean;
   /** 返回切换后的画质 */
@@ -101,6 +101,8 @@ export class UI {
   private editorReturnFocus: HTMLElement | null = null;
   /** 分享弹窗现在说的是哪一只 */
   private sharePet: Pet | null = null;
+  /** 服务端给的仪式计数：河灯 / 孔明灯弹窗上显示今天多少盏、自己还能放几次 */
+  private hall: HallDto | null = null;
   private inviteTimer = 0;
   private floor = 1;
   private maxFloor = 1;
@@ -304,8 +306,8 @@ export class UI {
     $('river-go').addEventListener('click', () => {
       const pet = this.ritePet.river;
       this.closeModals();
+      // 成功 / 次数用完的提示由 main 在服务器回话之后给
       hooks.onRiverLantern(pet);
-      this.toast(pet ? STR.riverToast(pet.name) : STR.riverToastPlain);
     });
     $('fire-input').addEventListener('input', () => this.updateRiteGo());
     $('fire-go').addEventListener('click', () => {
@@ -316,7 +318,6 @@ export class UI {
       input.value = '';
       this.closeModals();
       hooks.onBurnLetter(pet);
-      this.toast(STR.fireToast(pet.name));
     });
 
     // 孔明灯
@@ -327,8 +328,7 @@ export class UI {
       const text = input.value.trim() || this.ritePet.lantern?.name || STR.lanternDefault;
       input.value = '';
       this.closeModals();
-      hooks.onLantern(text);
-      this.toast(STR.lanternToast);
+      hooks.onLantern(text, this.ritePet.lantern);
     });
   }
 
@@ -985,6 +985,7 @@ export class UI {
     if (kind === 'fire') $<HTMLTextAreaElement>('fire-input').value = '';
     this.chooseRitePet(kind, pet);
     this.openModal(`modal-${kind}`, kind === 'fire' ? (pet ? 'fire-input' : 'fire-search') : undefined);
+    this.renderRiteNotes();
   }
 
   /** 打开放孔明灯的弹窗：写一句话，也可以选一只宠物 */
@@ -993,6 +994,27 @@ export class UI {
     $<HTMLInputElement>('lantern-search').value = '';
     this.chooseRitePet('lantern', null);
     this.openModal('modal-lantern', 'lantern-input');
+    this.renderRiteNotes();
+  }
+
+  /** 服务端连上以后：记下今天的河灯/孔明灯计数，弹窗打开时显示 */
+  setHall(hall: HallDto | null) {
+    this.hall = hall;
+    this.renderRiteNotes();
+  }
+
+  private renderRiteNotes() {
+    const hall = this.hall;
+    const river = $('river-note');
+    const sky = $('lantern-note');
+    if (!hall) {
+      river.textContent = '';
+      sky.textContent = '';
+      return;
+    }
+    const left = (used: number | undefined, limit: number) => (used === undefined ? null : Math.max(0, limit - used));
+    river.textContent = STR.riverNote(hall.today.river, left(hall.mine?.river, hall.limits.river));
+    sky.textContent = STR.lanternNote(hall.month.sky, left(hall.mine?.sky, hall.limits.sky));
   }
 
   private chooseRitePet(kind: PickKind, pet: Pet | null) {
