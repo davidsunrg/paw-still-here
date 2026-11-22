@@ -3,7 +3,7 @@ import { canvasTexture, makeCanvas } from './textures';
 import type { World } from './World';
 
 /** 地上的一串爪印：平时很淡，走到附近就亮起来 */
-const PAW_SIZE = 0.62;
+const PAW_SIZE = 0.7;
 const LIT_RADIUS = 1.15;
 
 function pawTexture() {
@@ -25,6 +25,7 @@ function pawTexture() {
 export class PawTrail {
   private mesh: THREE.InstancedMesh;
   private pos: THREE.Vector3[] = [];
+  private rot: number[] = [];
   private lit: Float32Array;
   private base = new THREE.Color(0xffd9a0);
   private color = new THREE.Color();
@@ -35,11 +36,15 @@ export class PawTrail {
       const z = -19.5 - i * 1.35;
       const x = (i % 2 ? 0.18 : -0.18) + Math.sin(i * 0.6) * 0.12;
       this.pos.push(new THREE.Vector3(origin.x + x, 0.06, origin.z + z));
+      this.rot.push(i % 2 ? 0.12 : -0.12);
     }
     for (let row = 0; row < 5; row++) {
       const z = origin.z - 25 - row * 6;
       for (const x of [-24, -16, -8, 8, 16, 24]) {
         this.pos.push(new THREE.Vector3(origin.x + x, 0.06, z));
+        // 横过道上的爪印朝两边：左边的朝左，右边的朝右
+        const jitter = row % 2 ? 0.06 : -0.06;
+        this.rot.push(x < 0 ? Math.PI / 2 + jitter : -Math.PI / 2 + jitter);
       }
     }
 
@@ -57,7 +62,7 @@ export class PawTrail {
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     this.pos.forEach((p, i) => {
-      e.set(0, i % 2 ? 0.12 : -0.12, 0, 'YXZ');
+      e.set(0, this.rot[i]!, 0, 'YXZ');
       q.setFromEuler(e);
       m.compose(p, q, new THREE.Vector3(1, 1, 1));
       this.mesh.setMatrixAt(i, m);
@@ -78,7 +83,7 @@ export class PawTrail {
       const near = Math.hypot(who.x - p.x, who.z - p.z) < LIT_RADIUS;
       // 走近立刻亮，走开后慢慢暗下去
       this.lit[i] = near ? 1 : Math.max(0, this.lit[i]! - dt * 0.7);
-      const k = 0.16 + this.lit[i]! * 1.35;
+      const k = 0.3 + this.lit[i]! * 1.35;
       this.color.copy(this.base).multiplyScalar(k);
       colors.setXYZ(i, this.color.r, this.color.g, this.color.b);
     }
