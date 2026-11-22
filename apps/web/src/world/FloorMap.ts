@@ -15,7 +15,7 @@ function mapTexture(floor: number) {
   const W = 1000;
   const H = 800;
   const [c, ctx] = makeCanvas(W, H);
-  const s = 11;
+  const s = 9;
   const X = (x: number) => 500 + x * s;
   const Y = (z: number) => 720 + z * s;
 
@@ -38,7 +38,7 @@ function mapTexture(floor: number) {
   // 地面：Lobby + 大厅
   ctx.fillStyle = '#3a332b';
   ctx.fillRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.fillRect(X(-31), Y(-58), 62 * s, 40 * s);
+  ctx.fillRect(X(-42.5), Y(-58), 85 * s, 40 * s);
   // 中央过道
   ctx.fillStyle = '#4a4135';
   ctx.fillRect(X(-3.4), Y(-58), 6.8 * s, 40 * s);
@@ -49,7 +49,7 @@ function mapTexture(floor: number) {
     const z = -22 - row * 6;
     for (const side of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
-        const x = side * (5.8 + i * 5.6);
+        const x = side * (5.8 + i * 7.8);
         ctx.fillRect(X(x - 2.4), Y(z) - 2, 4.8 * s, 4);
       }
     }
@@ -58,7 +58,7 @@ function mapTexture(floor: number) {
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
   ctx.strokeRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.strokeRect(X(-31), Y(-58), 62 * s, 40 * s);
+  ctx.strokeRect(X(-42.5), Y(-58), 85 * s, 40 * s);
   // Lobby 和大厅之间敞开
   ctx.fillStyle = '#2b2622';
   ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);

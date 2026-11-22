@@ -18,8 +18,8 @@ export const UPPER = { x: 0, z: -320 };
 
 /** 小人在楼上能走动的范围（Lobby + 短墙大厅） */
 export const UPPER_ROOM = {
-  minX: UPPER.x - 32,
-  maxX: UPPER.x + 32,
+  minX: UPPER.x - 43,
+  maxX: UPPER.x + 43,
   minZ: UPPER.z - 59,
   maxZ: UPPER.z - CONFIG.wallT / 2,
 };

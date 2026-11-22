@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
 import { STR } from '../i18n';
 import { bench } from './parts';
+import { PawTrail } from './PawTrail';
 import { canvasTexture, makeCanvas, plankTexture, textMesh } from './textures';
 import { createGalleryContent, type Gallery, type ShellCell } from './Gallery';
 import type { World } from './World';
@@ -18,7 +19,7 @@ const BASE = 0x2f2b27;
 const CAP = 0xe2dccf;
 
 /** 大厅：62 × 40m，南边和 Lobby 敞开相接 */
-const HALL = { w: 62, d: 40, h: 5.6 };
+const HALL = { w: 85, d: 40, h: 5.6 };
 const GAP = 0.8;
 const ROW_PITCH = 6;
 
@@ -142,8 +143,8 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   floor.position.set(o.x, 0.04, midZ);
   floor.receiveShadow = true;
   scene.add(floor);
-  // 中央过道稍亮一点
-  kit.box(o.x, 0.045, midZ, 6.8, 0.01, HALL.d, 0xefe7da);
+  // 地上的一串爪印：走到哪亮到哪
+  new PawTrail(w, o);
 
   // 外围墙：左右和尽头；南边只有 Lobby 两侧的两段
   for (const s of [-1, 1]) {
@@ -159,11 +160,11 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   // 顶：把大厅盖起来，和外面的树林、夜空隔开；中间三条天窗光带
   // 没有天花板：头顶是夜空，几串灯横过大厅
   for (const lz of [-24, -36, -48]) {
-    const n = 26;
+    const n = 38;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const y = 4.5 - 0.8 * 4 * t * (1 - t);
-      kit.glowBall(o.x - 29 + t * 58, y, o.z + lz + Math.sin(t * 9 + lz) * 0.06, 0.04, i % 3 ? 0xffd9a0 : 0xfff0d0, 2.6);
+      kit.glowBall(o.x - 41 + t * 82, y, o.z + lz + Math.sin(t * 9 + lz) * 0.06, 0.04, i % 3 ? 0xffd9a0 : 0xfff0d0, 2.6);
     }
   }
 
@@ -191,9 +192,11 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   for (const dx of [-3, 0, 3]) kit.box(o.x + dx, 2.9, face + 0.01, 0.08, winH, 0.04, 0x3a3430);
 
   // 灯：短墙之间没有每格灯，只有顶上的几盏
-  for (let i = 0; i < 7; i++) w.pointLight(o.x, 3.3, z0 - 3 - i * 5.5, 20, 16, 0xffd9b0);
+  for (let i = 0; i < 7; i++) w.pointLight(o.x, 3.3, z0 - 3 - i * 5.5, 20, 18, 0xffd9b0);
   for (const s of [-1, 1]) {
-    for (const dz of [-6, -20, -34]) w.pointLight(o.x + s * 17, 3.3, z0 + dz, 14, 14, 0xffd9b0);
+    for (const dx of [17, 34]) {
+      for (const dz of [-6, -20, -34]) w.pointLight(o.x + s * dx, 3.3, z0 + dz, 14, 16, 0xffd9b0);
+    }
   }
   // 尽头两盏，别让最里面全黑
   for (const s of [-1, 1]) w.pointLight(o.x + s * 14, 3.2, z1 + 5, 18, 16, 0xffd9b0);
@@ -220,7 +223,7 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
     const z = o.z - 22 - row * ROW_PITCH;
     for (const side of [-1, 1] as const) {
       for (let i = 0; i < 5; i++) {
-        const x = o.x + side * (5.8 + i * (MOD.w + GAP));
+        const x = o.x + side * (5.8 + i * 7.8);
         const r = buildModule(w, cells, idx, x, z);
         shell.push(...r.shell);
         idx = r.next;
