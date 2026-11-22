@@ -31,15 +31,15 @@ export class PawTrail {
   private color = new THREE.Color();
 
   constructor(w: World, origin: { x: number; z: number }) {
-    // 中庭一串，横过道再各放几枚
-    for (let i = 0; i < 30; i++) {
-      const z = -19.5 - i * 1.35;
+    // 中庭一串：从入口一直走到最后一排墙前就停，不跟到尽头窗
+    for (let i = 0; i < 21; i++) {
+      const z = -19.5 - i * 1.38;
       const x = (i % 2 ? 0.18 : -0.18) + Math.sin(i * 0.6) * 0.12;
       this.pos.push(new THREE.Vector3(origin.x + x, 0.06, origin.z + z));
       this.rot.push(i % 2 ? 0.12 : -0.12);
     }
     for (let row = 0; row < 5; row++) {
-      const z = origin.z - 25 - row * 6;
+      const z = origin.z - 27 - row * 6;
       const jitter = row % 2 ? 0.06 : -0.06;
       for (const side of [-1, 1] as const) {
         // 每面 14.4m 的墙前放 3 枚，正好对着三段 4.8m 的墙心

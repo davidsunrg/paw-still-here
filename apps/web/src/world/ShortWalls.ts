@@ -189,7 +189,7 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
 
   // 顶：把大厅盖起来，和外面的树林、夜空隔开；中间三条天窗光带
   // 没有天花板：头顶是夜空，几串灯横过大厅
-  for (const lz of [-24, -36, -48]) {
+  for (const lz of [-27, -39, -51]) {
     const n = 36;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
@@ -225,7 +225,7 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   for (let i = 0; i < 7; i++) w.pointLight(o.x, 3.3, z0 - 3 - i * 5.5, 20, 18, 0xffd9b0);
   for (const s of [-1, 1]) {
     for (const dx of [17, 34]) {
-      for (const dz of [-6, -20, -34]) w.pointLight(o.x + s * dx, 3.3, z0 + dz, 14, 16, 0xffd9b0);
+      for (const dz of [-9, -21, -33]) w.pointLight(o.x + s * dx, 3.3, z0 + dz, 14, 16, 0xffd9b0);
     }
   }
   // 尽头两盏，别让最里面全黑
@@ -233,9 +233,9 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
 
   // 长凳：中央过道两侧，避开正中间
   for (const [dx, dz, rot] of [
-    [-2.9, -26, Math.PI / 2],
-    [2.9, -40, Math.PI / 2],
-    [-2.9, -50, Math.PI / 2],
+    [-2.9, -27, Math.PI / 2],
+    [2.9, -39, Math.PI / 2],
+    [-2.9, -51, Math.PI / 2],
   ] as const) {
     bench(w, o.x + dx, o.z + dz, rot, 1.8, zone);
   }
@@ -250,7 +250,7 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
 
   // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；所有排对齐
   for (let row = 0; row < 5; row++) {
-    const z = o.z - 22 - row * ROW_PITCH;
+    const z = o.z - 24 - row * ROW_PITCH;
     for (const side of [-1, 1] as const) {
       for (const g of [0, 1]) {
         const base = o.x + side * (10.6 + g * 17.9);

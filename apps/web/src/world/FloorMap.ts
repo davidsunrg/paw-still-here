@@ -46,7 +46,7 @@ function mapTexture(floor: number) {
   // 短墙：5 排 × 4 面，每面一个字母；一排从西到东是 A B C D
   ctx.fillStyle = '#8a7f6d';
   for (let row = 0; row < 5; row++) {
-    const z = -22 - row * 6;
+    const z = -24 - row * 6;
     for (const side of [-1, 1]) {
       for (const g of [0, 1]) {
         const base = side * (10.6 + g * 17.9);
