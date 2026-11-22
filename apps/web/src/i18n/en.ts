@@ -197,19 +197,11 @@ export const en = {
     hall: (floor: number, wall: string, no: number) => `Floor ${floor} · Wall ${wall} · No. ${no}`,
     code: (floor: number, wall: string, no: number) => `F${floor}-${wall}${no}`,
   },
-  /** 大厅左墙：留言墙和花台 */
+  /** 大厅左墙：留言墙；和树上的信共用 Letters */
   lobby: {
-    notes: 'Leave a note',
-    flowers: 'For everyone',
-    noteTip: 'Leave a note on the wall',
+    wallLetters: 'Letters',
+    wallLettersTip: 'Read the letters on the wall',
   },
-  /** 写便签的小弹窗 */
-  noteTitle: 'Leave a note',
-  noteDesc: 'A short line for the wall. It stays on this device.',
-  notePlaceholder: 'A few words…',
-  notePost: 'Pin it',
-  noteError: 'Write something first.',
-  noteToast: 'Pinned to the wall.',
   /** 电梯旁的本层总览图 */
   map: {
     title: 'Floor 1 · Lobby',

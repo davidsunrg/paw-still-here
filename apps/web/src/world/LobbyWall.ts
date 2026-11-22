@@ -1,15 +1,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { STR } from '../i18n';
-import { wallNotes } from '../data/wall-notes';
 import { plant } from './parts';
 import { canvasTexture, makeCanvas, textMesh } from './textures';
 import type { World } from './World';
-
-export interface LobbyWallHandle {
-  /** 有人贴了新便签：重画留言墙的贴图 */
-  refreshNotes(): void;
-}
 
 const PAPER = ['#f7e6a8', '#f6d3bd', '#dbe7c9', '#cfe0ea', '#eed4df', '#f7efd8'];
 const INK = '#3a2a1c';
@@ -83,20 +77,16 @@ function drawBoard(ctx: CanvasRenderingContext2D): void {
   }
 
   const samples = STR.sample.wallNotes;
-  const own = wallNotes();
-  const textSlots = new Set(order.slice(0, 50));
-  const ownSlots = new Set(order.slice(50, 70));
 
   const drawNote = (slot: number, text: string, color: number) => {
     const col = slot % 10;
     const row = Math.floor(slot / 10);
-    const jx = (rand() - 0.5) * 7;
-    const jy = (rand() - 0.5) * 6;
-    const rot = (rand() - 0.5) * 0.12;
-    const x = 18 + col * 116 + jx;
-    const y = 16 + row * 82 + jy;
-    const w = 104;
-    const h = 68;
+    // 纸张大小不一，位置也不完全对齐；留一些空位，别像贴瓷砖
+    const w = 96 + Math.round(rand() * 26);
+    const h = 60 + Math.round(rand() * 16);
+    const x = Math.min(1200 - w - 12, Math.max(10, 14 + col * 116 + (rand() - 0.5) * 16));
+    const y = Math.min(600 - h - 10, Math.max(8, 12 + row * 82 + (rand() - 0.5) * 14));
+    const rot = (rand() - 0.5) * 0.16;
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
     ctx.rotate(rot);
@@ -131,31 +121,15 @@ function drawBoard(ctx: CanvasRenderingContext2D): void {
     ctx.restore();
   };
 
-  for (const slot of order) {
-    if (ownSlots.has(slot)) continue;
-    if (textSlots.has(slot)) {
-      const idx = order.slice(0, 50).indexOf(slot);
-      drawNote(slot, samples[idx % samples.length] ?? '', slot * 7 + Math.floor(slot / 10) * 3);
-    } else {
-      drawNote(slot, '', slot * 7 + Math.floor(slot / 10) * 3);
-    }
-  }
-  // 自己贴的便签最后画，压在最上面
-  own.slice(0, 20).forEach((note, i) => {
-    const slot = order[50 + i];
-    if (slot === undefined) return;
-    drawNote(slot, note.text, note.color);
-  });
-  // 还没贴满时，剩下的位置也先用示例填着，墙上不留空位
-  for (let i = own.length; i < 20; i++) {
-    const slot = order[50 + i];
-    if (slot === undefined) continue;
-    drawNote(slot, samples[(50 + i) % samples.length] ?? '', slot * 7 + Math.floor(slot / 10) * 3);
+  // 只贴四十多张，留出一些空板；这面墙和树上的信共用同一个 Letters 入口
+  for (let i = 0; i < 46; i++) {
+    const slot = order[i]!;
+    drawNote(slot, samples[i % samples.length] ?? '', slot * 7 + Math.floor(slot / 10) * 3);
   }
 }
 
 /** 一面墙往里的留言墙 + 书桌；近入口的位置留给总览图 */
-export function buildLobbyWall(w: World, o: { x: number; z: number }): LobbyWallHandle {
+export function buildLobbyWall(w: World, o: { x: number; z: number }): void {
   const { kit, scene } = w;
   const face = o.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2 + 0.02;
   const boardZ = o.z - 11.7;
@@ -170,11 +144,11 @@ export function buildLobbyWall(w: World, o: { x: number; z: number }): LobbyWall
   scene.add(board);
   // 细橡木框
   kit.box(face + 0.035, 2.2, boardZ, 0.06, 2.54, 4.94, 0x5a3b26);
-  const notesLabel = textMesh(STR.lobby.notes, { height: 0.16, color: '#6b4a2e' });
+  const notesLabel = textMesh(STR.lobby.wallLetters, { height: 0.16, color: '#6b4a2e' });
   notesLabel.position.set(face + 0.05, 3.62, boardZ);
   notesLabel.rotation.y = Math.PI / 2;
   scene.add(notesLabel);
-  w.proxy(face + 0.14, 2.2, boardZ, 0.08, 2.5, 4.9, STR.lobby.noteTip, () => w.hooks.noteWall());
+  w.proxy(face + 0.14, 2.2, boardZ, 0.08, 2.5, 4.9, STR.lobby.wallLettersTip, () => w.hooks.tree());
 
   // 两侧的绿植和落地灯
   // 近入口这一段现在放总览图，两边各一盆绿植和一盏灯
@@ -185,14 +159,6 @@ export function buildLobbyWall(w: World, o: { x: number; z: number }): LobbyWall
   plant(w, face + 0.68, o.z - 15.2, 1.05);
   floorLamp(w, face + 0.62, o.z - 15.8);
 
-  const handle: LobbyWallHandle = {
-    refreshNotes() {
-      drawBoard(ctx);
-      texture.needsUpdate = true;
-    },
-  };
-  w.wallBoards.push(handle);
-  return handle;
 }
 
 /** 一层门厅的入口：门垫、衣帽架、两个门之间的长凳和角落绿植 */

@@ -4,7 +4,6 @@ import type { PetDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
 import { tributes } from '../data/tributes';
-import { addWallNote } from '../data/wall-notes';
 import { applyLocaleStyle, STR } from '../i18n';
 import { portraitDataURL } from '../world/textures';
 import { MemorialEditor } from './MemorialEditor';
@@ -60,8 +59,6 @@ export interface UIHooks {
   onMemorialSaved?(pet: PetDto, mode: 'create' | 'edit'): void | Promise<void>;
   /** 删掉了一只真实宠物：把它的 slot 还给示例宠物 */
   onMemorialDeleted?(slot: number): void | Promise<void>;
-  /** 留言墙上贴了一张新便签：重画墙上的贴图 */
-  onNoteAdded(): void;
 }
 
 /** 进来多久之后，才问还没有宠物的访客要不要给自己的宠物留个位置 */
@@ -135,7 +132,6 @@ export class UI {
     $<HTMLInputElement>('lantern-search').placeholder = STR.pickOptional;
     $<HTMLInputElement>('fire-search').placeholder = STR.riverPlaceholder;
     $<HTMLTextAreaElement>('fire-input').placeholder = STR.firePlaceholder;
-    $<HTMLTextAreaElement>('note-input').placeholder = STR.notePlaceholder;
     $('btn-sound').textContent = STR.soundOff;
 
     $('btn-enter').addEventListener('click', () => {
@@ -214,7 +210,6 @@ export class UI {
     $('share-image').addEventListener('click', () => void this.saveShareImage());
     $('share-url').addEventListener('focus', () => $<HTMLInputElement>('share-url').select());
     $('btn-ride-leave').addEventListener('click', () => this.hooks.onRideLeave());
-    $('note-post').addEventListener('click', () => this.postNote());
 
     // 弹窗：点遮罩或关闭按钮收起
     document.querySelectorAll<HTMLElement>('.modal').forEach((m) => {
@@ -858,28 +853,6 @@ export class UI {
     }
     li.append(acts, thread);
     return li;
-  }
-
-  // ---------- 留言墙 ----------
-
-  /** 门厅左墙的留言板：打开写一张便签的小窗 */
-  openNoteComposer() {
-    this.closeModals();
-    $<HTMLTextAreaElement>('note-input').value = '';
-    $('note-error').classList.add('hidden');
-    this.openModal('modal-note', 'note-input');
-  }
-
-  private postNote() {
-    const text = $<HTMLTextAreaElement>('note-input').value;
-    const note = addWallNote(text);
-    if (!note) {
-      $('note-error').classList.remove('hidden');
-      return;
-    }
-    this.closeModals();
-    this.toast(STR.noteToast);
-    this.hooks.onNoteAdded();
   }
 
   // ---------- 我的宠物 ----------

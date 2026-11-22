@@ -208,9 +208,6 @@ const ui = new UI({
   onRideLeave() {
     if (inRide) leaveRide();
   },
-  onNoteAdded() {
-    for (const board of world.wallBoards) board.refreshNotes();
-  },
   onBlockingChange(b) {
     blocked = b;
     player.enabled = !b;
@@ -226,7 +223,6 @@ world.hooks.lantern = () => ui.openLantern();
 world.hooks.cinema = () => enterCinema();
 world.hooks.cave = () => enterRide('lobby');
 world.hooks.gate = () => enterRide('gate');
-world.hooks.noteWall = () => ui.openNoteComposer();
 world.hooks.board = (seat) => boardBoat(seat);
 world.hooks.sit = (seats) => {
   // 坐到这张沙发上离自己近的那一边
