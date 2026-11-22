@@ -367,6 +367,85 @@ export class PhotoBatch {
   }
 }
 
+/**
+ * 照片右下角的小号：一面墙 96 个格子共用一张图集，只画数字，透明底。
+ * 每格 64×32，2048² 正好放 2048 个，一层够用。
+ */
+export class TagBatch {
+  private static readonly CW = 64;
+  private static readonly CH = 32;
+  private static readonly W = 2048;
+  private static readonly H = 2048;
+  private static readonly PER_PAGE = (TagBatch.W / TagBatch.CW) * (TagBatch.H / TagBatch.CH);
+
+  private pages: LabelPage[] = [];
+  private count = 0;
+
+  add(text: string, center: THREE.Vector3, rotY: number, w: number, h: number) {
+    const { CW, CH, W, H, PER_PAGE } = TagBatch;
+    const index = this.count++;
+    const page = this.ensurePage(Math.floor(index / PER_PAGE));
+    const local = index % PER_PAGE;
+    this.paint(page, local, text);
+    const cols = W / CW;
+    const x = (local % cols) * CW;
+    const y = Math.floor(local / cols) * CH;
+    page.quads.quad(center, rotY, w, h, [x / W, 1 - (y + CH) / H, (x + CW) / W, 1 - y / H]);
+    return index;
+  }
+
+  private ensurePage(pageIndex: number) {
+    while (this.pages.length <= pageIndex) {
+      const [canvas, ctx] = makeCanvas(TagBatch.W, TagBatch.H);
+      this.pages.push({ canvas, ctx, quads: new QuadBatch() });
+    }
+    return this.pages[pageIndex]!;
+  }
+
+  private paint(page: LabelPage, local: number, text: string) {
+    const { CW, CH, W } = TagBatch;
+    const cols = W / CW;
+    const x = (local % cols) * CW;
+    const y = Math.floor(local / cols) * CH;
+    const ctx = page.ctx;
+    ctx.clearRect(x, y, CW, CH);
+    // 一小块铜牌：墙面明暗不同，深色字直接写会看不清
+    ctx.fillStyle = '#d8b97a';
+    ctx.fillRect(x + 2, y + 3, CW - 4, CH - 6);
+    ctx.strokeStyle = 'rgba(90,60,20,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 2, y + 3, CW - 4, CH - 6);
+    ctx.fillStyle = '#3d2a14';
+    ctx.font = `600 30px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + CW / 2, y + CH / 2 + 1);
+  }
+
+  build(parent: THREE.Object3D) {
+    for (const page of this.pages) {
+      page.texture = canvasTexture(page.canvas);
+      const mat = new THREE.MeshBasicMaterial({ map: page.texture, transparent: true, depthWrite: false });
+      const mesh = new THREE.Mesh(page.quads.geometry(), mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 12;
+      parent.add(mesh);
+      page.mesh = mesh;
+    }
+  }
+
+  dispose() {
+    for (const page of this.pages) {
+      page.mesh?.removeFromParent();
+      page.mesh?.geometry.dispose();
+      (page.mesh?.material as THREE.Material | undefined)?.dispose();
+      page.texture?.dispose();
+    }
+    this.pages = [];
+    this.count = 0;
+  }
+}
+
 /** 相框下方的小名牌，按页合并成图集；超过一页自动开下一页 */
 interface LabelPage {
   canvas: HTMLCanvasElement;

@@ -1,10 +1,5 @@
 import type { Section, Species } from '../data/pets';
 
-/** 地址里的方位词 */
-const SIDE = { L: 'left', R: 'right' } as const;
-const WALL = { I: 'inner', O: 'outer' } as const;
-const FACE = { S: 'south', N: 'north' } as const;
-
 /**
  * 英语文案。这是最完整的一份：别的语言照着它的结构写，类型由它定出来，缺一条就编译不过。
  * 访客能看到的字都在这里，包括场景里的字、示例宠物的名字和寄语。
@@ -195,14 +190,12 @@ export const en = {
   sectionName: (section: Section) => `Section ${section}`,
   /** 每个区两端的铭牌 */
   sectionPlaque: (section: Section, cells: number) => `Section ${section} · 1–${cells}`,
-  /** 墙、走廊、格子的地址 */
+  /** 墙面地址：一面墙一个字母，格子一个号 */
   grid: {
-    lobby: (floor: number, col: number, line: number) => `Floor ${floor} · Lobby wall · C${col}R${line}`,
-    hall: (floor: number, row: number, side: 'L' | 'R', wall: 'I' | 'O', face: 'S' | 'N', col: number, line: number) =>
-      `Floor ${floor} · Row ${row} ${SIDE[side]} ${WALL[wall]} wall · ${FACE[face]} face · C${col}R${line}`,
-    lobbyCode: (floor: number, col: number, line: number) => `F${floor}-Lobby-C${col}R${line}`,
-    code: (floor: number, row: number, side: 'L' | 'R', wall: 'I' | 'O', face: 'S' | 'N', col: number, line: number) =>
-      `F${floor}-R${row}${side}${wall}-${face}-C${col}R${line}`,
+    lobby: (floor: number, no: number) => `Floor ${floor} · Lobby wall · No. ${no}`,
+    hall: (floor: number, wall: string, no: number) => `Floor ${floor} · Wall ${wall} · No. ${no}`,
+    lobbyCode: (floor: number, no: number) => `F${floor}-Lb${no}`,
+    code: (floor: number, wall: string, no: number) => `F${floor}-${wall}${no}`,
   },
   /** 电梯旁的本层总览图 */
   map: {
@@ -210,7 +203,7 @@ export const en = {
     floorTitle: (floor: number) => `Floor ${floor} · Lobby`,
     upperTitle: (floor: number) => `Floor ${floor} · Gallery`,
     hall: 'Hall · short walls',
-    key: 'V = aisle · H = cross aisle · R = wall row · C = column',
+    key: 'A–T = walls · Lb = lobby wall · each wall 1–96',
     tree: 'Tree',
     reception: 'Front desk',
     elevator: 'Elevator',

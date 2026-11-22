@@ -43,7 +43,7 @@ function mapTexture(floor: number) {
   ctx.fillStyle = '#4a4135';
   ctx.fillRect(X(-3.4), Y(-58), 6.8 * s, 40 * s);
 
-  // 短墙：5 排，每侧两组、每组 3 段
+  // 短墙：5 排 × 4 面，每面一个字母；一排从西到东是 A B C D
   ctx.fillStyle = '#8a7f6d';
   for (let row = 0; row < 5; row++) {
     const z = -22 - row * 6;
@@ -51,6 +51,8 @@ function mapTexture(floor: number) {
       for (const g of [0, 1]) {
         const base = side * (10.6 + g * 17.9);
         ctx.fillRect(X(base - 7.2), Y(z) - 2, 14.4 * s, 4);
+        const inRow = side === -1 ? (g === 1 ? 0 : 1) : (g === 0 ? 2 : 3);
+        text(String.fromCharCode(65 + row * 4 + inRow), X(base), Y(z) - 15, 22, INK);
       }
     }
   }
@@ -63,18 +65,13 @@ function mapTexture(floor: number) {
   ctx.fillStyle = '#2b2622';
   ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);
 
-  // 走廊：V1–V5（西→东）、H1–H6（入口→尽头）；R1–R5 是五排短墙
-  const V = [-37.5, -19.5, 0, 19.5, 37.5];
-  V.forEach((x, i) => text(`V${i + 1}`, X(x), Y(-58) - 24, 22, DIM));
-  const CROSS = [-20, -25, -31, -37, -43, -52];
-  CROSS.forEach((z, i) => text(`H${i + 1}`, X(-38.4), Y(z), 24, DIM, 'right'));
-  for (let row = 0; row < 5; row++) text(`R${row + 1}`, X(37.35), Y(-22 - row * 6), 20, DIM);
-  text('Lobby', X(0), Y(-9) - 26, 24, INK);
+  text('Lobby', X(0), Y(-9) - 34, 24, INK);
+  text('Lb · 1–60', X(0), Y(-9), 17, DIM);
 
   // 入口和你在这里
   text(STR.map.entrance, W / 2, Y(0) + 36, 24);
   const hx = X(-1.9);
-  const hy = Y(-9) + 22;
+  const hy = Y(-9) + 34;
   ctx.fillStyle = '#ffb45a';
   ctx.beginPath();
   ctx.arc(hx, hy, 6, 0, Math.PI * 2);

@@ -1,5 +1,5 @@
 import { albumOf, petById, PETS, SECTIONS, type Pet } from '../data/pets';
-import { gridAddress, gridCode } from '../data/grid';
+import { wallAddress, wallCode } from '../data/grid';
 import type { PetDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
@@ -502,8 +502,8 @@ export class UI {
     $('detail-name').textContent = pet.name;
     const dates = `${pet.birthDate ?? '?'} — ${pet.passedDate ?? '?'}`;
     $('detail-meta').textContent = [STR.species[pet.species], pet.breed, dates].filter(Boolean).join(' · ');
-    $('detail-address').textContent = gridAddress(pet);
-    $('detail-address').title = gridCode(pet);
+    $('detail-address').textContent = wallAddress(pet);
+    $('detail-address').title = wallCode(pet);
     $('detail-message').textContent = pet.message ?? '';
     $('memorial-share').classList.toggle('hidden', !pet.isReal);
     $('memorial-edit').classList.toggle('hidden', !(pet.canManage && this.hooks.memorialApiEnabled));
@@ -1046,8 +1046,17 @@ export class UI {
     const norm = (t: string) => t.toLowerCase().replace(/[\s-]/g, '');
     const q = norm(query);
     if (!q) return PETS.filter((p): p is Pet => !!p).slice(0, 30);
-    // 只有带数字的查询才当地址（f3、r2li、c4r2），免得单个字母「s」「r」把整层都翻出来
-    const byCode = /\d/.test(q) ? PETS.filter((p) => norm(gridCode(p)).includes(q)) : [];
+    // 只有带数字的查询才当地址（a45、f3 a45），免得单个字母「s」「r」把整层都翻出来
+    const codeOf = (p: Pet) => norm(wallCode(p));
+    const byCode = /\d/.test(q)
+      ? PETS.filter((p) => codeOf(p).includes(q)).sort((a, b) => {
+          const rank = (p: Pet) => {
+            const tail = codeOf(p).slice(2);
+            return tail === q ? 0 : tail.startsWith(q) ? 1 : 2;
+          };
+          return rank(a) - rank(b);
+        })
+      : [];
     const section = SECTIONS.find((s) => q === norm(s) || q === norm(STR.sectionName(s)));
     const inSection = PETS.filter((p) => p.section === section);
     const byText = PETS.filter(
@@ -1068,8 +1077,8 @@ export class UI {
     const breed = document.createElement('small');
     breed.textContent = p.breed ?? STR.species[p.species];
     const address = document.createElement('small');
-    address.textContent = gridAddress(p);
-    address.title = gridCode(p);
+    address.textContent = wallAddress(p);
+    address.title = wallCode(p);
     info.append(b, breed, address);
     return info;
   }

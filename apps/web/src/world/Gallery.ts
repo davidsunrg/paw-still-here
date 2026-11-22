@@ -3,7 +3,7 @@ import { CONFIG, ZONES } from '../config';
 import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
 import { store } from '../data/store';
 import { STR } from '../i18n';
-import { LabelBatch, PhotoBatch } from './Batches';
+import { LabelBatch, PhotoBatch, TagBatch } from './Batches';
 import { Instancer } from './Kit';
 import { TRACE } from './gifts';
 import { plankTexture, textMesh } from './textures';
@@ -176,6 +176,8 @@ export interface ShellCell {
   frame: number;
   /** 这一格照片的边长（大厅 0.5m，短墙 0.9 / 0.65m） */
   size: number;
+  /** 照片角上的格号：一面墙 1–96，Lobby 左墙 1–60 */
+  no: number;
 }
 
 export interface FloorContent {
@@ -260,6 +262,7 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
       ledge: ledge.clone().setY(ledge.y + 0.015),
       frame,
       size: F,
+      no: shellCells.length + 1,
     });
   });
 
@@ -289,12 +292,13 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
 
 /** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
-  let active: { photos: PhotoBatch; labels: LabelBatch; frames?: THREE.InstancedMesh; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
+  let active: { photos: PhotoBatch; labels: LabelBatch; tags: TagBatch; frames?: THREE.InstancedMesh; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
 
   const disposeActive = () => {
     if (!active) return;
     active.photos.dispose();
     active.labels.dispose();
+    active.tags.dispose();
     active.frames?.removeFromParent();
     active.frames?.geometry.dispose();
     (active.frames?.material as THREE.Material | undefined)?.dispose();
@@ -308,6 +312,7 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
       disposeActive();
       const photos = new PhotoBatch();
       const labels = new LabelBatch();
+      const tags = new TagBatch();
       // 只给有照片的格子画一圈细框；空格是干净的墙面
       const frames = new Instancer(
         new THREE.PlaneGeometry(1, 1),
@@ -332,13 +337,27 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
           1,
           shell.rotY,
         );
+        // 照片右下角的小号
+        const right = shell.size / 2 - 0.12;
+        tags.add(
+          String(shell.no),
+          new THREE.Vector3(
+            shell.photoAt.x + Math.cos(shell.rotY) * right - nx * 0.008,
+            shell.photoAt.y - shell.size / 2 - 0.075,
+            shell.photoAt.z - Math.sin(shell.rotY) * right - nz * 0.008,
+          ),
+          shell.rotY,
+          0.26,
+          0.13,
+        );
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
       });
       frames.build(w.scene);
       photos.build(w.scene);
       labels.build(w.scene);
+      tags.build(w.scene);
       const traces = buildTraces(w, pets, slots);
-      active = { photos, labels, frames: frames.mesh, slots, traces };
+      active = { photos, labels, tags, frames: frames.mesh, slots, traces };
       return { photos, labels, slots };
     },
     unload() {

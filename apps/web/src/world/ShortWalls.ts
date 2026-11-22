@@ -14,58 +14,21 @@ const ROW_Y = [1.15, 2.15, 3.05, 3.8];
 const FRAME = [0.9, 0.9, 0.65, 0.65];
 const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
 
-/** 每面墙下沿的列号 1–12：所有墙共用一张图 */
-let columnRuler: THREE.CanvasTexture | null = null;
-function columnRulerTexture() {
-  if (columnRuler) return columnRuler;
-  const [canvas, ctx] = makeCanvas(1200, 40);
-  ctx.fillStyle = 'rgba(74,61,49,0.88)';
-  ctx.font = '600 30px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i < 12; i++) {
-    ctx.fillText(String(i + 1), (i + 0.5) * 100, 19);
-    ctx.globalAlpha = 0.3;
-    ctx.fillRect(i * 100 + 34, 34, 32, 1.5);
-    ctx.globalAlpha = 1;
-  }
-  columnRuler = canvasTexture(canvas);
-  return columnRuler;
-}
-let rulerMaterial: THREE.MeshBasicMaterial | null = null;
-function columnRulerMaterial() {
-  if (rulerMaterial) return rulerMaterial;
-  rulerMaterial = new THREE.MeshBasicMaterial({
-    map: columnRulerTexture(),
-    transparent: true,
-    depthWrite: false,
-  });
-  return rulerMaterial;
+/** 一块字母牌：大厅 A–T，Lobby 左墙一块「Lobby」 */
+function letterPlate(w: World, x: number, y: number, z: number, rotY: number, letter: string, height = 0.42) {
+  const { kit } = w;
+  const text = textMesh(letter, { height, color: '#f4e6c9' });
+  kit.box(x, y, z, 0.66, 0.66, 0.04, 0x2f2a26, rotY);
+  text.position.set(x + Math.sin(rotY) * 0.024, y, z + Math.cos(rotY) * 0.024);
+  text.rotation.y = rotY;
+  w.scene.add(text);
 }
 
-/** 墙号牌（R2LI · S，两面各一块）+ 下沿列号 1–12 */
-function wallDecor(w: World, mx: number, mz: number, cols: number, code: string) {
-  const { kit } = w;
-  const width = cols * COL_PITCH;
+/** 一面墙两面顶部各一块大字母：走到哪一面看到的都是同一个字母 */
+function wallLetters(w: World, mx: number, mz: number, letter: string) {
   for (const face of [0, Math.PI]) {
-    const nx = Math.sin(face);
-    const nz = Math.cos(face);
     const d = MOD.t / 2 + 0.02;
-    const px = mx + nx * d;
-    const pz = mz + nz * d;
-    const label = `${code} · ${face === 0 ? 'S' : 'N'}`;
-    const text = textMesh(label, { height: 0.26, color: '#f7ecd8' });
-    const plateW = Math.min(width - 0.6, text.userData.width + 0.34);
-    kit.box(px, 4.55, pz, plateW, 0.4, 0.04, 0x302b27, face);
-    text.position.set(mx + nx * (d + 0.024), 4.55, mz + nz * (d + 0.024));
-    text.rotation.y = face;
-    w.scene.add(text);
-    if (cols === 12) {
-      const ruler = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.3), columnRulerMaterial());
-      ruler.position.set(mx + nx * (d + 0.004), 0.44, mz + nz * (d + 0.004));
-      ruler.rotation.y = face;
-      w.scene.add(ruler);
-    }
+    letterPlate(w, mx + Math.sin(face) * d, 4.5, mz + Math.cos(face) * d, face, letter);
   }
 }
 const WALL = 0xf0ebe2;
@@ -82,7 +45,7 @@ export interface FloorOrigin {
   z: number;
 }
 
-/** 每层 2052 个格：A 60（Lobby 左墙）、B 66（入口）、C–H 各 321（短墙大厅） */
+/** 每层 1980 个格：Lobby 左墙 60 + 20 面短墙 × 96，数据里仍按 A–H 分段 */
 export function floorCells(): Array<{ section: Section; cell: number }> {
   const out: Array<{ section: Section; cell: number }> = [];
   SECTIONS.forEach((section, i) => {
@@ -108,7 +71,7 @@ function buildWall(
   mx: number,
   mz: number,
   cols: number,
-  code: string,
+  letter: string,
 ): { shell: ShellCell[]; next: number } {
   const { kit } = w;
   const width = cols * COL_PITCH;
@@ -116,7 +79,7 @@ function buildWall(
   kit.box(mx, MOD.base + MOD.h / 2, mz, width, MOD.h, MOD.t, WALL);
   kit.box(mx, MOD.base + MOD.h + 0.03, mz, width + 0.06, 0.06, MOD.t + 0.08, CAP);
   w.collide(mx, mz, width + 0.06, MOD.t + 0.12, true);
-  wallDecor(w, mx, mz, cols, code);
+  wallLetters(w, mx, mz, letter);
 
   const shell: ShellCell[] = [];
   let idx = start;
@@ -144,6 +107,7 @@ function buildWall(
             ledge: new THREE.Vector3(mx + bax, 0.04, mz + baz),
             frame: color,
             size,
+            no: (face === 0 ? 0 : 48) + c * 4 + r + 1,
           });
         }
         idx++;
@@ -153,18 +117,13 @@ function buildWall(
   return { shell, next: idx };
 }
 
-/** Lobby 左墙的 A 区：15 列 × 4 排，单面 60 格 */
+/** Lobby 左墙（数据里的 A 区，门口叫 Lb）：15 列 × 4 排，单面 60 格 */
 function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
-  const { kit } = w;
   const cells = floorCells().slice(0, 60);
   const x = o.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2 + 0.02;
   const shell: ShellCell[] = [];
   // 靠尽头放，避开墙上那行大字
-  const plaque = textMesh('Lobby · C1–C15', { height: 0.18, color: '#f4e8d2', maxWidth: 3 });
-  kit.box(x + 0.03, 4.58, o.z - 16.2, 3.4, 0.32, 0.04, 0x3a3430, Math.PI / 2);
-  plaque.position.set(x + 0.06, 4.58, o.z - 16.2);
-  plaque.rotation.y = Math.PI / 2;
-  w.scene.add(plaque);
+  letterPlate(w, x + 0.02, 4.55, o.z - 16.2, Math.PI / 2, 'Lobby', 0.2);
   let idx = 0;
   for (let c = 0; c < 15; c++) {
     const z = o.z - 0.9 - c * 1.15;
@@ -184,6 +143,7 @@ function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
         ledge: new THREE.Vector3(x + 0.32, 0.04, z),
         frame: color,
         size,
+        no: idx,
       });
     }
   }
@@ -276,7 +236,7 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   }
 }
 
-/** 大厅里的短墙：3 块入口墙 + 6 排 × 10 块 */
+/** 大厅里的短墙：5 排 × 每排 4 面 */
 function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[] {
   buildHallRoom(w, o, zone);
   const cells = floorCells();
@@ -289,8 +249,10 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
     for (const side of [-1, 1] as const) {
       for (const g of [0, 1]) {
         const base = o.x + side * (10.6 + g * 17.9);
-        const code = `R${row + 1}${side === -1 ? 'L' : 'R'}${g === 0 ? 'I' : 'O'}`;
-        const r = buildWall(w, cells, idx, base, z, 12, code);
+        // 一排 4 面墙从西到东是 A B C D；搭建顺序是左内、左外、右内、右外
+        const inRow = side === -1 ? (g === 1 ? 0 : 1) : (g === 0 ? 2 : 3);
+        const letter = String.fromCharCode(65 + row * 4 + inRow);
+        const r = buildWall(w, cells, idx, base, z, 12, letter);
         shell.push(...r.shell);
         idx = r.next;
       }
