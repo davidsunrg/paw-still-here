@@ -5,7 +5,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CONFIG } from './config';
-import { petById, PETS, replaceSlotPet } from './data/pets';
+import { petLinkToken } from './data/pet-link';
+import { findPetByLink, PETS, replaceSlotPet } from './data/pets';
 import { petFromDto } from './data/pets-api';
 import { prefs, store } from './data/store';
 import { tributes } from './data/tributes';
@@ -824,10 +825,17 @@ async function boot() {
   // 专属链接 /?pet=<编号>：入口按钮写它的名字，按下后直接到它那里
   const linkId = new URLSearchParams(location.search).get('pet');
   if (linkId) {
-    const pet = petById.get(linkId);
+    const pet = findPetByLink(linkId);
     if (pet?.isReal) {
       arrival = pet.slot;
       ui.setEnterLabel(STR.enterVisit(pet.name));
+      // 名字改过、或者链接里只写了短码：把地址栏换回当前名字，但不打断访客
+      const canonical = petLinkToken(pet);
+      if (linkId !== canonical) {
+        const url = new URL(location.href);
+        url.searchParams.set('pet', canonical);
+        history.replaceState(null, '', url);
+      }
     } else {
       // 它已经不在了（被主人删掉，或者链接不对）：照常进来，说一声，地址改回去
       const url = new URL(location.href);

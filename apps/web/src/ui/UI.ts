@@ -1,3 +1,4 @@
+import { petLinkToken } from '../data/pet-link';
 import { albumOf, petById, PETS, SECTIONS, type Pet } from '../data/pets';
 import { wallAddress, wallCode } from '../data/grid';
 import type { PetDto } from '@paw/shared';
@@ -541,7 +542,7 @@ export class UI {
   /** 地址栏跟着走：开着真实宠物的纪念角时是它的专属链接，别的时候不带 */
   private syncAddress(pet: Pet | null) {
     const url = new URL(location.href);
-    if (pet?.isReal) url.searchParams.set('pet', pet.id);
+    if (pet?.isReal) url.searchParams.set('pet', petLinkToken(pet));
     else url.searchParams.delete('pet');
     if (url.href !== location.href) history.replaceState(null, '', url);
   }
@@ -906,7 +907,8 @@ export class UI {
   // ---------- 分享 ----------
 
   private shareUrl(pet: Pet) {
-    return `${location.origin}/?pet=${pet.id}`;
+    // 名字只为了好看，尾部的短码才是身份；短码缺失时退回 id
+    return `${location.origin}/?pet=${encodeURIComponent(petLinkToken(pet))}`;
   }
 
   /** 打开分享弹窗；created 是刚创建完的那一次，标题和说明不一样，多一行可以随时修改的提示 */

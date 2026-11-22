@@ -21,6 +21,7 @@ export function petFromDto(dto: PetDto): Pet {
   const fur = FUR[species][dto.slot % FUR[species].length]!;
   return {
     id: dto.id,
+    code: dto.code || undefined,
     slot: dto.slot,
     name: dto.name,
     species,

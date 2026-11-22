@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { FLOOR_CAPACITY, GALLERY_CAPACITY, SECTION_CELLS as SHARED_SECTION_CELLS, SECTIONS as SHARED_SECTIONS, slotToPlacement } from '@paw/shared';
+import { codeFromLink, FLOOR_CAPACITY, GALLERY_CAPACITY, SECTION_CELLS as SHARED_SECTION_CELLS, SECTIONS as SHARED_SECTIONS, slotToPlacement } from '@paw/shared';
 import { STR } from '../i18n';
 
 /** 物种的代号；显示名在语言文件里 */
@@ -10,6 +10,8 @@ export type Section = (typeof SECTIONS)[number];
 
 export interface Pet {
   id: string;
+  /** 分享链接里的公开短码；示例宠物和迁移前的老数据没有 */
+  code?: string;
   /** 全局 slot：0–2051，楼层和格子都由它推出来 */
   slot: number;
   name: string;
@@ -130,17 +132,33 @@ export function buildOfflineGallery(): Pet[] {
 export const PETS: Pet[] = buildOfflineGallery();
 
 export const petById = new Map<string, Pet>();
-for (const pet of PETS) if (pet) petById.set(pet.id, pet);
+/** 公开短码 → 宠物，用来解析分享链接 */
+export const petByCode = new Map<string, Pet>();
+for (const pet of PETS) {
+  if (!pet) continue;
+  petById.set(pet.id, pet);
+  if (pet.code) petByCode.set(pet.code, pet);
+}
+
+/** 链接里的 ?pet= 既可能是 id，也可能是“名字-短码” */
+export function findPetByLink(token: string): Pet | undefined {
+  const direct = petById.get(token);
+  if (direct) return direct;
+  const code = codeFromLink(token);
+  return code ? petByCode.get(code) : undefined;
+}
 
 /** 换掉整套餐宠；空格子（空楼层）保持为空，不把空洞填成 undefined */
 export function replacePets(next: Array<Pet | undefined>): void {
   PETS.length = 0;
   petById.clear();
+  petByCode.clear();
   for (let slot = 0; slot < next.length; slot++) {
     const pet = next[slot];
     if (!pet) continue;
     PETS[slot] = pet;
     petById.set(pet.id, pet);
+    if (pet.code) petByCode.set(pet.code, pet);
   }
 }
 
@@ -149,8 +167,12 @@ export function replaceSlotPet(slot: number, pet: Pet): Pet | undefined {
   if (slot < 0 || slot >= GALLERY_CAPACITY) return undefined;
   const old = PETS[slot];
   PETS[slot] = pet;
-  if (old) petById.delete(old.id);
+  if (old) {
+    petById.delete(old.id);
+    if (old.code) petByCode.delete(old.code);
+  }
   petById.set(pet.id, pet);
+  if (pet.code) petByCode.set(pet.code, pet);
   return old;
 }
 
