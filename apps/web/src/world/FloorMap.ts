@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { SECTION_CELLS, SECTIONS } from '../data/pets';
 import { STR } from '../i18n';
 import { canvasTexture, FONT, makeCanvas } from './textures';
 import type { World } from './World';
 
 /** 图板在墙上的大小（米） */
-const BOARD = { w: 1.9, h: 1.52, y: 1.85 };
+const BOARD = { w: 2.4, h: 1.92, y: 1.95 };
 const INK = '#e9d3a2';
 const DIM = 'rgba(233,211,162,0.5)';
 
@@ -34,6 +33,7 @@ function mapTexture(floor: number) {
   };
 
   text(STR.map.floorTitle(floor), W / 2, 52, 42);
+  text(STR.map.key, W / 2, 104, 22, DIM);
 
   // 地面：Lobby + 大厅
   ctx.fillStyle = '#3a332b';
@@ -63,26 +63,23 @@ function mapTexture(floor: number) {
   ctx.fillStyle = '#2b2622';
   ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);
 
-  // 分区
-  ctx.fillStyle = INK;
-  text(STR.sectionName('A'), X(-11.8) + 18, Y(-9), 26, INK, 'left');
-  text(`${STR.map.cells(SECTION_CELLS[0]!)}`, X(-11.8) + 18, Y(-9) + 28, 18, DIM, 'left');
-  text(`${STR.sectionName('B')} ${STR.map.cells(SECTION_CELLS[1]!)}`, X(0), Y(-20) + 26, 18, INK);
-  SECTIONS.slice(2).forEach((section, i) => {
-    const z = -22 - i * 6;
-    text(`${section} ${STR.map.cells(SECTION_CELLS[2 + i]!)}`, X(0), Y(z) - 10, 16, DIM);
-  });
-  text(STR.map.hall, X(0), Y(-56), 20, INK);
+  // 走廊：V1–V5（西→东）、H1–H6（入口→尽头）；R1–R5 是五排短墙
+  const V = [-37.5, -19.5, 0, 19.5, 37.5];
+  V.forEach((x, i) => text(`V${i + 1}`, X(x), Y(-58) - 24, 22, DIM));
+  const CROSS = [-20, -25, -31, -37, -43, -52];
+  CROSS.forEach((z, i) => text(`H${i + 1}`, X(-38.4), Y(z), 24, DIM, 'right'));
+  for (let row = 0; row < 5; row++) text(`R${row + 1}`, X(37.35), Y(-22 - row * 6), 20, DIM);
+  text('Lobby', X(0), Y(-9) - 26, 24, INK);
 
   // 入口和你在这里
   text(STR.map.entrance, W / 2, Y(0) + 36, 24);
-  const hx = X(0);
-  const hy = Y(-9);
+  const hx = X(-1.9);
+  const hy = Y(-9) + 22;
   ctx.fillStyle = '#ffb45a';
   ctx.beginPath();
-  ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+  ctx.arc(hx, hy, 6, 0, Math.PI * 2);
   ctx.fill();
-  text(STR.map.here, hx + 14, hy, 18, '#ffb45a', 'left');
+  text(STR.map.here, hx + 12, hy, 17, '#ffb45a', 'left');
 
   return canvasTexture(c);
 }

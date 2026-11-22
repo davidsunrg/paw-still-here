@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
-import { STR } from '../i18n';
 import { bench } from './parts';
 import { PawTrail } from './PawTrail';
 import { canvasTexture, makeCanvas, plankTexture, textMesh } from './textures';
@@ -14,6 +13,61 @@ const COL_PITCH = 1.2;
 const ROW_Y = [1.15, 2.15, 3.05, 3.8];
 const FRAME = [0.9, 0.9, 0.65, 0.65];
 const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
+
+/** 每面墙下沿的列号 1–12：所有墙共用一张图 */
+let columnRuler: THREE.CanvasTexture | null = null;
+function columnRulerTexture() {
+  if (columnRuler) return columnRuler;
+  const [canvas, ctx] = makeCanvas(1200, 40);
+  ctx.fillStyle = 'rgba(74,61,49,0.88)';
+  ctx.font = '600 30px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    ctx.fillText(String(i + 1), (i + 0.5) * 100, 19);
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(i * 100 + 34, 34, 32, 1.5);
+    ctx.globalAlpha = 1;
+  }
+  columnRuler = canvasTexture(canvas);
+  return columnRuler;
+}
+let rulerMaterial: THREE.MeshBasicMaterial | null = null;
+function columnRulerMaterial() {
+  if (rulerMaterial) return rulerMaterial;
+  rulerMaterial = new THREE.MeshBasicMaterial({
+    map: columnRulerTexture(),
+    transparent: true,
+    depthWrite: false,
+  });
+  return rulerMaterial;
+}
+
+/** 墙号牌（R2LI · S，两面各一块）+ 下沿列号 1–12 */
+function wallDecor(w: World, mx: number, mz: number, cols: number, code: string) {
+  const { kit } = w;
+  const width = cols * COL_PITCH;
+  for (const face of [0, Math.PI]) {
+    const nx = Math.sin(face);
+    const nz = Math.cos(face);
+    const d = MOD.t / 2 + 0.02;
+    const px = mx + nx * d;
+    const pz = mz + nz * d;
+    const label = `${code} · ${face === 0 ? 'S' : 'N'}`;
+    const text = textMesh(label, { height: 0.26, color: '#f7ecd8' });
+    const plateW = Math.min(width - 0.6, text.userData.width + 0.34);
+    kit.box(px, 4.55, pz, plateW, 0.4, 0.04, 0x302b27, face);
+    text.position.set(mx + nx * (d + 0.024), 4.55, mz + nz * (d + 0.024));
+    text.rotation.y = face;
+    w.scene.add(text);
+    if (cols === 12) {
+      const ruler = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.3), columnRulerMaterial());
+      ruler.position.set(mx + nx * (d + 0.004), 0.44, mz + nz * (d + 0.004));
+      ruler.rotation.y = face;
+      w.scene.add(ruler);
+    }
+  }
+}
 const WALL = 0xf0ebe2;
 const BASE = 0x2f2b27;
 const CAP = 0xe2dccf;
@@ -54,6 +108,7 @@ function buildWall(
   mx: number,
   mz: number,
   cols: number,
+  code: string,
 ): { shell: ShellCell[]; next: number } {
   const { kit } = w;
   const width = cols * COL_PITCH;
@@ -61,6 +116,7 @@ function buildWall(
   kit.box(mx, MOD.base + MOD.h / 2, mz, width, MOD.h, MOD.t, WALL);
   kit.box(mx, MOD.base + MOD.h + 0.03, mz, width + 0.06, 0.06, MOD.t + 0.08, CAP);
   w.collide(mx, mz, width + 0.06, MOD.t + 0.12, true);
+  wallDecor(w, mx, mz, cols, code);
 
   const shell: ShellCell[] = [];
   let idx = start;
@@ -99,9 +155,16 @@ function buildWall(
 
 /** Lobby 左墙的 A 区：15 列 × 4 排，单面 60 格 */
 function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
+  const { kit } = w;
   const cells = floorCells().slice(0, 60);
   const x = o.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2 + 0.02;
   const shell: ShellCell[] = [];
+  // 靠尽头放，避开墙上那行大字
+  const plaque = textMesh('Lobby · C1–C15', { height: 0.18, color: '#f4e8d2', maxWidth: 3 });
+  kit.box(x + 0.03, 4.58, o.z - 16.2, 3.4, 0.32, 0.04, 0x3a3430, Math.PI / 2);
+  plaque.position.set(x + 0.06, 4.58, o.z - 16.2);
+  plaque.rotation.y = Math.PI / 2;
+  w.scene.add(plaque);
   let idx = 0;
   for (let c = 0; c < 15; c++) {
     const z = o.z - 0.9 - c * 1.15;
@@ -226,7 +289,8 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
     for (const side of [-1, 1] as const) {
       for (const g of [0, 1]) {
         const base = o.x + side * (10.6 + g * 17.9);
-        const r = buildWall(w, cells, idx, base, z, 12);
+        const code = `R${row + 1}${side === -1 ? 'L' : 'R'}${g === 0 ? 'I' : 'O'}`;
+        const r = buildWall(w, cells, idx, base, z, 12, code);
         shell.push(...r.shell);
         idx = r.next;
       }
@@ -235,31 +299,10 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
   return shell;
 }
 
-/** 每一区第一格和最后一格上方挂一块区牌 */
-function addSectionPlaques(w: World, shell: ShellCell[]) {
-  const { kit } = w;
-  SECTIONS.forEach((section, i) => {
-    const list = shell.filter((s) => s.section === section);
-    if (!list.length) return;
-    const ends = [list[0]!, list[list.length - 1]!];
-    ends.forEach((cell) => {
-      const n = SECTION_CELLS[i]!;
-      const text = textMesh(STR.sectionPlaque(section, n), { height: 0.2, color: '#f4e8d2', maxWidth: 2.4 });
-      const nx = Math.sin(cell.rotY);
-      const nz = Math.cos(cell.rotY);
-      kit.box(cell.photoAt.x + nx * 0.03, 4.55, cell.photoAt.z + nz * 0.03, 2.5, 0.3, 0.04, 0x3a3430, cell.rotY);
-      text.position.set(cell.photoAt.x + nx * 0.06, 4.55, cell.photoAt.z + nz * 0.06);
-      text.rotation.y = cell.rotY;
-      w.scene.add(text);
-    });
-  });
-}
-
 /** 一层的照片墙：Lobby 左墙 A + 后方短墙大厅 B–H */
 export function buildShortGallery(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): Gallery {
   const a = buildLobbyA(w, o);
   const hall = buildHall(w, o, zone);
   const shell = [...a, ...hall];
-  addSectionPlaques(w, shell);
   return createGalleryContent(w, shell);
 }

@@ -1,4 +1,5 @@
 import { albumOf, petById, PETS, SECTIONS, type Pet } from '../data/pets';
+import { gridAddress, gridCode } from '../data/grid';
 import type { PetDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
@@ -501,7 +502,8 @@ export class UI {
     $('detail-name').textContent = pet.name;
     const dates = `${pet.birthDate ?? '?'} — ${pet.passedDate ?? '?'}`;
     $('detail-meta').textContent = [STR.species[pet.species], pet.breed, dates].filter(Boolean).join(' · ');
-    $('detail-address').textContent = STR.address(pet.floor, pet.section, pet.cell);
+    $('detail-address').textContent = gridAddress(pet);
+    $('detail-address').title = gridCode(pet);
     $('detail-message').textContent = pet.message ?? '';
     $('memorial-share').classList.toggle('hidden', !pet.isReal);
     $('memorial-edit').classList.toggle('hidden', !(pet.canManage && this.hooks.memorialApiEnabled));
@@ -1037,21 +1039,24 @@ export class UI {
   }
 
   /**
-   * 按名字、物种、品种查找，不区分大小写、不计空格。
-   * 输入的正好是一个区（"a" 或 "section a"）时，这个区的宠物排在前面。
+   * 按名字、物种、品种、地址查找，不区分大小写、不计空格。
+   * 地址可以是 f3、r2li、c4r2 或整串 f3-r2li-s-c4r2；输入的正好是一个区时，这个区的宠物排在前面。
    */
   private findPets(query: string) {
-    const norm = (t: string) => t.toLowerCase().replace(/\s/g, '');
+    const norm = (t: string) => t.toLowerCase().replace(/[\s-]/g, '');
     const q = norm(query);
     if (!q) return PETS.filter((p): p is Pet => !!p).slice(0, 30);
+    // 只有带数字的查询才当地址（f3、r2li、c4r2），免得单个字母「s」「r」把整层都翻出来
+    const byCode = /\d/.test(q) ? PETS.filter((p) => norm(gridCode(p)).includes(q)) : [];
     const section = SECTIONS.find((s) => q === norm(s) || q === norm(STR.sectionName(s)));
     const inSection = PETS.filter((p) => p.section === section);
     const byText = PETS.filter(
       (p) =>
+        !byCode.includes(p) &&
         p.section !== section &&
         (norm(p.name).includes(q) || norm(STR.species[p.species]).includes(q) || norm(p.breed ?? '').includes(q)),
     );
-    return [...inSection, ...byText].slice(0, 30);
+    return [...byCode, ...inSection, ...byText].slice(0, 30);
   }
 
   private petInfo(p: Pet) {
@@ -1063,7 +1068,8 @@ export class UI {
     const breed = document.createElement('small');
     breed.textContent = p.breed ?? STR.species[p.species];
     const address = document.createElement('small');
-    address.textContent = STR.address(p.floor, p.section, p.cell);
+    address.textContent = gridAddress(p);
+    address.title = gridCode(p);
     info.append(b, breed, address);
     return info;
   }
