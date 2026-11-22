@@ -69,6 +69,8 @@ export const en = {
   tipBench: 'Sit for a while',
   /** 纪念树：点树 */
   tipTree: 'Read the letters on the tree',
+  /** 树上木牌上的短句 */
+  treePlaques: ['still here', 'miss you', 'good night', 'always', 'with me', 'remember'],
   tipReception: 'Front desk · A place for your pet',
   tipDock: 'Float a river lantern',
   tipLantern: 'Release a sky lantern',
@@ -443,6 +445,16 @@ export const en = {
       'still here, still yours',
       'see you in the small things',
       'thank you for the years',
+      'I left the porch light on',
+      'your bowl is still full',
+      'same chair, same sun',
+      'the garden waited',
+      'I saved you the crust',
+      'still two pillows',
+      'the kettle knows',
+      'one more rainy day',
+      'I hear your tags',
+      'always the good blanket',
     ],
     /** 示例宠物身边预先放着的信 */
     letters: [

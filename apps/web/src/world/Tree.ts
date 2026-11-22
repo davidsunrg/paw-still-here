@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { mulberry32, PETS } from '../data/pets';
 import { STR } from '../i18n';
 import { Instancer } from './Kit';
+import { textMesh } from './textures';
 import type { World } from './World';
 
 /** 纪念树所在位置：大厅正中，正对大门和后墙的石门 */
@@ -88,7 +89,10 @@ export function buildTree(w: World, origin: { x: number; z: number } = { x: 0, z
     const r = R(P.ring[0], P.ring[1]);
     const top = R(3.7, 4.3);
     const y = R(P.y[0], P.y[1]);
-    hangs.push(hang(tx + Math.cos(a) * r, top, tz + Math.sin(a) * r, y, R(0, Math.PI)));
+    const x = tx + Math.cos(a) * r;
+    const z = tz + Math.sin(a) * r;
+    // 牌面朝外，从树周围哪一面走过来都能看到上面的字
+    hangs.push(hang(x, top, z, y, Math.atan2(x - tx, z - tz)));
   }
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0x3a2c22, roughness: 0.9 });
@@ -102,9 +106,21 @@ export function buildTree(w: World, origin: { x: number; z: number } = { x: 0, z
   const tint = new THREE.Color();
   hangs.forEach((_, k) => boards.setColorAt(k, tint.set(woods[k % woods.length])));
   scene.add(cords, boards, beads);
+  // 每块木牌正面印一句很短的话，牌面朝外
+  const plaqueLines = STR.treePlaques;
+  const textGroups = plaqueLines.map((line, ti) => {
+    const probe = textMesh(line, { height: 0.032, color: '#f6e9d2', maxWidth: P.w - 0.03 });
+    const members: Hang[] = hangs.filter((_, k) => k % plaqueLines.length === ti);
+    const inst = new THREE.InstancedMesh(probe.geometry, probe.material, members.length);
+    const fit = probe.scale.x;
+    inst.frustumCulled = false;
+    scene.add(inst);
+    return { inst, members, fit };
+  });
   const pivot = new THREE.Object3D();
   const part = new THREE.Matrix4();
   const out = new THREE.Matrix4();
+  const textMatrix = new THREE.Matrix4();
   const place = (t: number) => {
     hangs.forEach((h, k) => {
       pose(pivot, h, t);
@@ -115,6 +131,16 @@ export function buildTree(w: World, origin: { x: number; z: number } = { x: 0, z
       beads.setMatrixAt(k, out.multiplyMatrices(pivot.matrix, part.makeTranslation(0, -h.len - P.h / 2 - 0.035, 0)));
     });
     for (const m of [cords, boards, beads]) m.instanceMatrix.needsUpdate = true;
+    for (const group of textGroups) {
+      group.members.forEach((h, i) => {
+        pose(pivot, h, t);
+        pivot.updateMatrix();
+        textMatrix.makeTranslation(0, -h.len, P.t / 2 + 0.002).multiply(new THREE.Matrix4().makeScale(group.fit, group.fit, 1));
+        out.multiplyMatrices(pivot.matrix, textMatrix);
+        group.inst.setMatrixAt(i, out);
+      });
+      group.inst.instanceMatrix.needsUpdate = true;
+    }
   };
   place(0);
   for (const m of [cords, boards, beads]) m.computeBoundingSphere();
@@ -138,6 +164,9 @@ export function buildTree(w: World, origin: { x: number; z: number } = { x: 0, z
     cord.position.y = -cl / 2;
     const board = new THREE.Mesh(plaqueGeo, ownWood);
     board.position.y = -h.len;
+    const ownText = textMesh(STR.treePlaques[k % STR.treePlaques.length]!, { height: 0.032, color: '#5a3b26', maxWidth: P.w - 0.03 });
+    ownText.position.set(0, 0, P.t / 2 + 0.002);
+    board.add(ownText);
     const bead = new THREE.Mesh(beadGeo, beadMat);
     bead.position.y = -h.len - P.h / 2 - 0.04;
     g.add(cord, board, bead);

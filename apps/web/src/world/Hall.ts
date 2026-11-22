@@ -87,6 +87,6 @@ export function buildHall(w: World) {
   // ---------- 接待台、电梯、总览图 ----------
   buildReception(w, origin);
   buildElevator(w, origin);
-  w.floorMap = buildFloorMap(w, origin);
+  w.floorMap = buildFloorMap(w, origin, 'west');
   buildDoorPlants(w, origin);
 }

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
-import { bench } from './parts';
 import { PawTrail } from './PawTrail';
 import { canvasTexture, makeCanvas, plankTexture, textMesh } from './textures';
 import { createGalleryContent, type Gallery, type ShellCell } from './Gallery';
@@ -154,7 +153,7 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
 
   // 顶：把大厅盖起来，和外面的树林、夜空隔开；中间三条天窗光带
   // 没有天花板：头顶是夜空，几串灯横过大厅
-  for (const lz of [-27, -39, -51]) {
+  for (const lz of [-29, -41, -53]) {
     const n = 36;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
@@ -190,20 +189,12 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
   for (let i = 0; i < 7; i++) w.pointLight(o.x, 3.3, z0 - 3 - i * 5.5, 20, 18, 0xffd9b0);
   for (const s of [-1, 1]) {
     for (const dx of [17, 34]) {
-      for (const dz of [-9, -21, -33]) w.pointLight(o.x + s * dx, 3.3, z0 + dz, 14, 16, 0xffd9b0);
+      for (const dz of [-11, -23, -35]) w.pointLight(o.x + s * dx, 3.3, z0 + dz, 14, 16, 0xffd9b0);
     }
   }
   // 尽头两盏，别让最里面全黑
   for (const s of [-1, 1]) w.pointLight(o.x + s * 14, 3.2, z1 + 5, 18, 16, 0xffd9b0);
 
-  // 长凳：中央过道两侧，避开正中间
-  for (const [dx, dz, rot] of [
-    [-2.9, -27, Math.PI / 2],
-    [2.9, -39, Math.PI / 2],
-    [-2.9, -51, Math.PI / 2],
-  ] as const) {
-    bench(w, o.x + dx, o.z + dz, rot, 1.8, zone);
-  }
 }
 
 /** 一排里 4 面墙的物理位置：左外、左内、右内、右外 */
@@ -223,7 +214,7 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
 
   // 5 排，每排每侧两组、每组 3 段连成 14.4m 的短墙；所有排对齐
   for (let row = 0; row < 5; row++) {
-    const z = o.z - 24 - row * ROW_PITCH;
+    const z = o.z - 26 - row * ROW_PITCH;
     // 一排 4 面墙，从西到东 A B C D；数据也按这个顺序排，照片从 A1 开始填
     for (const [i, ww] of WALLS_IN_ROW.entries()) {
       const base = o.x + ww.side * (10.6 + ww.g * 17.9);

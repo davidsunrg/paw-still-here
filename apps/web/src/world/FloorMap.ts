@@ -46,7 +46,7 @@ function mapTexture(floor: number) {
   // 短墙：5 排 × 4 面，每面一个字母；一排从西到东是 A B C D
   ctx.fillStyle = '#8a7f6d';
   for (let row = 0; row < 5; row++) {
-    const z = -24 - row * 6;
+    const z = -26 - row * 6;
     for (const side of [-1, 1]) {
       for (const g of [0, 1]) {
         const base = side * (10.6 + g * 17.9);
@@ -84,18 +84,31 @@ export interface FloorMapHandle {
   setFloor(floor: number): void;
 }
 
-/** 电梯旁的本层总览图；换楼层时只换贴图 */
-export function buildFloorMap(w: World, origin: { x: number; z: number } = { x: 0, z: 0 }): FloorMapHandle {
+/** 门厅的总览图：默认在老入口墙，也可以放到左墙靠入口的那一段 */
+export function buildFloorMap(
+  w: World,
+  origin: { x: number; z: number } = { x: 0, z: 0 },
+  place: 'entrance' | 'west' = 'entrance',
+): FloorMapHandle {
   const { kit } = w;
-  const x = origin.x + CONFIG.hall.mapX;
-  const face = origin.z - CONFIG.wallT / 2;
-  kit.box(x, BOARD.y, face - 0.025, BOARD.w + 0.12, BOARD.h + 0.12, 0.05, CONFIG.colors.woodDark);
   const material = new THREE.MeshBasicMaterial({ map: mapTexture(1) });
   const board = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), material);
-  board.position.set(x, BOARD.y, face - 0.052);
-  board.rotation.y = Math.PI;
+  if (place === 'west') {
+    const face = origin.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2;
+    const z = origin.z - 4.0;
+    kit.box(face + 0.025, BOARD.y, z, 0.05, BOARD.h + 0.12, BOARD.w + 0.12, CONFIG.colors.woodDark);
+    board.position.set(face + 0.052, BOARD.y, z);
+    board.rotation.y = Math.PI / 2;
+    kit.glowBox(face + 0.1, BOARD.y + BOARD.h / 2 + 0.11, z, 0.03, 0.02, BOARD.w * 0.6, CONFIG.colors.warm, 2.2);
+  } else {
+    const x = origin.x + CONFIG.hall.mapX;
+    const face = origin.z - CONFIG.wallT / 2;
+    kit.box(x, BOARD.y, face - 0.025, BOARD.w + 0.12, BOARD.h + 0.12, 0.05, CONFIG.colors.woodDark);
+    board.position.set(x, BOARD.y, face - 0.052);
+    board.rotation.y = Math.PI;
+    kit.glowBox(x, BOARD.y + BOARD.h / 2 + 0.11, face - 0.1, BOARD.w * 0.6, 0.02, 0.03, CONFIG.colors.warm, 2.2);
+  }
   w.scene.add(board);
-  kit.glowBox(x, BOARD.y + BOARD.h / 2 + 0.11, face - 0.1, BOARD.w * 0.6, 0.02, 0.03, CONFIG.colors.warm, 2.2);
   return {
     setFloor(floor: number) {
       const old = material.map;
