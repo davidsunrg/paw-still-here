@@ -4,6 +4,7 @@ import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
 import { store } from '../data/store';
 import { STR } from '../i18n';
 import { LabelBatch, PhotoBatch } from './Batches';
+import { Instancer } from './Kit';
 import { TRACE } from './gifts';
 import { plankTexture, textMesh } from './textures';
 import type { SlotInfo, World } from './World';
@@ -288,12 +289,16 @@ export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCe
 
 /** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
-  let active: { photos: PhotoBatch; labels: LabelBatch; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
+  let active: { photos: PhotoBatch; labels: LabelBatch; frames?: THREE.InstancedMesh; slots: Map<string, SlotInfo>; traces: Traces } | null = null;
 
   const disposeActive = () => {
     if (!active) return;
     active.photos.dispose();
     active.labels.dispose();
+    active.frames?.removeFromParent();
+    active.frames?.geometry.dispose();
+    (active.frames?.material as THREE.Material | undefined)?.dispose();
+    active.frames?.dispose();
     active.traces.dispose();
     active = null;
   };
@@ -303,19 +308,37 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
       disposeActive();
       const photos = new PhotoBatch(pets);
       const labels = new LabelBatch();
+      // 只给有照片的格子画一圈细框；空格是干净的墙面
+      const frames = new Instancer(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }),
+        false,
+      );
       const slots = new Map<string, SlotInfo>();
       shellCells.forEach((shell, i) => {
         const pet = pets[i];
         if (!pet) return;
         const entry = photos.add(pet, shell.photoAt, shell.rotY, shell.size, shell.size);
-        const years = pet.passedDate ? ` · ${pet.passedDate.slice(0, 4)}` : '';
-        labels.add(`${pet.name}${years}`, shell.labelAt, shell.rotY, shell.labelW, shell.labelH, String(shell.cell));
+        const nx = Math.sin(shell.rotY);
+        const nz = Math.cos(shell.rotY);
+        frames.add(
+          shell.photoAt.x - nx * 0.006,
+          shell.photoAt.y,
+          shell.photoAt.z - nz * 0.006,
+          shell.size + 0.07,
+          shell.size + 0.07,
+          1,
+          shell.frame,
+          1,
+          shell.rotY,
+        );
         slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
       });
+      frames.build(w.scene);
       photos.build(w.scene);
       labels.build(w.scene);
       const traces = buildTraces(w, pets, slots);
-      active = { photos, labels, slots, traces };
+      active = { photos, labels, frames: frames.mesh, slots, traces };
       return { photos, labels, slots };
     },
     unload() {

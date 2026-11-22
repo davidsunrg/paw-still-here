@@ -12,7 +12,7 @@ const MOD = { w: 4.8, t: 0.35, h: 4.8, base: 0.12 };
 const COL_X = [-1.8, -0.6, 0.6, 1.8];
 const ROW_Y = [1.15, 2.15, 3.05, 3.8];
 const FRAME = [0.9, 0.9, 0.65, 0.65];
-const FRAME_COLORS = [0xd8d1c5, 0xcfc7ba, 0xc6bdae];
+const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
 const WALL = 0xf0ebe2;
 const BASE = 0x2f2b27;
 const CAP = 0xe2dccf;
@@ -45,32 +45,6 @@ function offset(rotY: number, lx: number, d: number): [number, number] {
   return [rx * lx + nx * d, rz * lx + nz * d];
 }
 
-/** 在一面平整的墙上画一个相框（Lobby 左墙） */
-function wallSlats(w: World, x: number, z: number, y: number, size: number, color: number) {
-  const { kit } = w;
-  kit.box(x + 0.02, y + size / 2 + 0.025, z, 0.06, 0.05, size + 0.1, color);
-  kit.box(x + 0.02, y - size / 2 - 0.025, z, 0.06, 0.05, size + 0.1, color);
-  kit.box(x + 0.02, y, z - size / 2 - 0.025, 0.06, size + 0.1, 0.05, color);
-  kit.box(x + 0.02, y, z + size / 2 + 0.025, 0.06, size + 0.1, 0.05, color);
-}
-
-/** 在一面短墙的任意一面上画一个相框（4 根细边框） */
-function frameSlats(w: World, mx: number, mz: number, rotY: number, lx: number, y: number, size: number, color: number) {
-  const { kit } = w;
-  const at = (dx: number, dy: number, d: number): [number, number, number] => {
-    const [ox, oz] = offset(rotY, lx + dx, d);
-    return [mx + ox, y + dy, mz + oz];
-  };
-  const slat = (dx: number, dy: number, sx: number, sy: number) => {
-    const [x, yy, z] = at(dx, dy, MOD.t / 2 + 0.03);
-    kit.box(x, yy, z, sx, sy, 0.05, color, rotY);
-  };
-  slat(0, size / 2 + 0.025, size + 0.1, 0.05);
-  slat(0, -size / 2 - 0.025, size + 0.1, 0.05);
-  slat(-size / 2 - 0.025, 0, 0.05, size + 0.1);
-  slat(size / 2 + 0.025, 0, 0.05, size + 0.1);
-}
-
 /** 一块短墙：底座、墙身、压顶，两面各 16 格 */
 function buildModule(
   w: World,
@@ -96,7 +70,6 @@ function buildModule(
         const y = ROW_Y[r]!;
         const lx = COL_X[c]!;
         const color = FRAME_COLORS[(r + c) % FRAME_COLORS.length]!;
-        frameSlats(w, mx, mz, rotY, lx, y, size, color);
         if (meta) {
           const [ox, oz] = offset(rotY, lx, MOD.t / 2 + 0.02);
           const [lox, loz] = offset(rotY, lx, MOD.t / 2 + 0.035);
@@ -134,7 +107,6 @@ function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
       const size = FRAME[r]!;
       const y = ROW_Y[r]!;
       const color = FRAME_COLORS[(c + r) % FRAME_COLORS.length]!;
-      wallSlats(w, x, z, y, size, color);
       shell.push({
         section: meta.section,
         cell: meta.cell,

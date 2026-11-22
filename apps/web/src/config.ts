@@ -367,7 +367,7 @@ export const CONFIG = {
   petCount: 342,
 
   /** 默认开放几层；即使还没有真实宠物，也可以上去看看空楼层（二层及以上是 world/Upper.ts 那处空间） */
-  openFloors: 2,
+  openFloors: 8,
 
   sky: {
     stars: 2600,
