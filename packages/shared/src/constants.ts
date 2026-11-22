@@ -3,11 +3,6 @@ export const FLOOR_CAPACITY = 1920 as const;
 export const MAX_FLOORS = 8 as const;
 export const GALLERY_CAPACITY = FLOOR_CAPACITY * MAX_FLOORS;
 
-/** 分享链接里的公开短码：8 位小写 base32，去掉 i l o u 这些容易看错的字母 */
-export const PUBLIC_CODE_LENGTH = 8;
-export const PUBLIC_CODE_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
-export const PUBLIC_CODE_RE = /^[0-9a-z]{8}$/;
-
 export const SPECIES = ['cat', 'dog', 'rabbit', 'hamster', 'bird'] as const;
 export type Species = (typeof SPECIES)[number];
 

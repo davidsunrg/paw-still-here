@@ -1,9 +1,10 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
-import { letter, pet, petPhoto, tribute, upload } from '../../db/schema';
+import { letter, pet, petPhoto, petSlug, tribute, upload } from '../../db/schema';
 import type { PetPhotoJoined, PetRow } from './mapper';
 
 type PhotoInsert = Array<{ id: string; uploadId: string; role: string; position: number }>;
+type BatchStatement = Parameters<Db['batch']>[0][number];
 
 function photoValues(petId: string, rows: PhotoInsert) {
   return rows.map((row) => ({
@@ -16,19 +17,44 @@ function photoValues(petId: string, rows: PhotoInsert) {
 }
 
 export function createPetRepository(db: Db) {
+  /** 发过的 slug 都记一笔；已存在的（同一只宠物重名重试）就跳过 */
+  const rememberSlug = (slug: string, petId: string) =>
+    db.insert(petSlug).values({ slug, petId }).onConflictDoNothing();
+
+  const run = async (statements: BatchStatement[]) => {
+    const [first, ...rest] = statements;
+    if (!first) return;
+    await db.batch([first, ...rest] as [BatchStatement, ...BatchStatement[]]);
+  };
+
   return {
     async listSlots(): Promise<number[]> {
       const rows = await db.select({ slot: pet.slot }).from(pet);
       return rows.map((row) => row.slot);
     },
 
-    /** 宠物与首批照片关联必须一起成功或一起回滚 */
-    async insertWithPhotos(row: Omit<PetRow, 'createdAt' | 'updatedAt'> & { createdAt: Date; updatedAt: Date }, photos: PhotoInsert) {
+    /** 发过的所有 slug：生成新名字时要避开它们 */
+    async listSlugs(): Promise<string[]> {
+      const rows = await db.select({ slug: petSlug.slug }).from(petSlug);
+      return rows.map((row) => row.slug);
+    },
+
+    /** 旧 slug 现在属于哪只宠物；删掉之后是 null */
+    async slugOwner(slug: string): Promise<string | null> {
+      const [row] = await db.select({ petId: petSlug.petId }).from(petSlug).where(eq(petSlug.slug, slug)).limit(1);
+      return row?.petId ?? null;
+    },
+
+    /** 宠物、首批照片、slug 记录必须一起成功或一起回滚 */
+    async insertWithPhotos(
+      row: Omit<PetRow, 'createdAt' | 'updatedAt' | 'slug'> & { slug: string; createdAt: Date; updatedAt: Date },
+      photos: PhotoInsert,
+    ) {
       const values = {
         id: row.id,
         ownerId: row.ownerId,
         slot: row.slot,
-        code: row.code,
+        slug: row.slug,
         name: row.name,
         species: row.species,
         breed: row.breed,
@@ -38,57 +64,49 @@ export function createPetRepository(db: Db) {
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       };
-      if (!photos.length) {
-        await db.insert(pet).values(values);
-        return;
-      }
-      await db.batch([
-        db.insert(pet).values(values),
-        db.insert(petPhoto).values(photoValues(row.id, photos)),
-      ]);
+      const statements: BatchStatement[] = [db.insert(pet).values(values), rememberSlug(row.slug, row.id)];
+      if (photos.length) statements.push(db.insert(petPhoto).values(photoValues(row.id, photos)));
+      await run(statements);
     },
 
     /** 资料更新与相册替换同样保持原子；photos 为 undefined 时只改文字 */
     async updateWithPhotos(
       id: string,
-      patch: Partial<Pick<PetRow, 'name' | 'species' | 'breed' | 'birthDate' | 'passedDate' | 'message' | 'updatedAt'>>,
+      patch: Partial<Pick<PetRow, 'name' | 'species' | 'breed' | 'birthDate' | 'passedDate' | 'message' | 'slug' | 'updatedAt'>>,
       photos?: PhotoInsert,
+      newSlug?: string,
     ) {
-      const statement = db.update(pet).set(patch).where(eq(pet.id, id));
+      const statements: BatchStatement[] = [db.update(pet).set(patch).where(eq(pet.id, id))];
+      if (newSlug) statements.push(rememberSlug(newSlug, id));
       if (photos === undefined) {
-        await statement;
+        await run(statements);
         return;
       }
-      if (!photos.length) {
-        await db.batch([statement, db.delete(petPhoto).where(eq(petPhoto.petId, id))]);
-        return;
+      statements.push(db.delete(petPhoto).where(eq(petPhoto.petId, id)));
+      if (photos.length) statements.push(db.insert(petPhoto).values(photoValues(id, photos)));
+      await run(statements);
+    },
+
+    /** 迁移后老宠物没有 slug：读到的时候一次性补上并写回 */
+    async setSlugs(rows: Array<{ id: string; slug: string }>) {
+      for (let i = 0; i < rows.length; i += 40) {
+        const statements: BatchStatement[] = [];
+        for (const row of rows.slice(i, i + 40)) {
+          statements.push(db.update(pet).set({ slug: row.slug }).where(eq(pet.id, row.id)));
+          statements.push(rememberSlug(row.slug, row.id));
+        }
+        await run(statements);
       }
-      await db.batch([
-        statement,
-        db.delete(petPhoto).where(eq(petPhoto.petId, id)),
-        db.insert(petPhoto).values(photoValues(id, photos)),
-      ]);
     },
 
     async delete(id: string) {
+      // pet_slug 的外键是 ON DELETE SET NULL：名字继续被占着，不会被新宠物捡走
       await db.batch([
         db.delete(tribute).where(eq(tribute.petId, id)),
         db.delete(letter).where(eq(letter.petId, id)),
         db.delete(petPhoto).where(eq(petPhoto.petId, id)),
         db.delete(pet).where(eq(pet.id, id)),
       ]);
-    },
-
-    /** 迁移后老数据没有短码：读到的时候补一次，分小批写回 */
-    async setCodes(rows: Array<{ id: string; code: string }>) {
-      for (let i = 0; i < rows.length; i += 50) {
-        const statements = rows
-          .slice(i, i + 50)
-          .map((row) => db.update(pet).set({ code: row.code }).where(eq(pet.id, row.id)));
-        const [first, ...rest] = statements;
-        if (!first) continue;
-        await db.batch([first, ...rest]);
-      }
     },
 
     async getById(id: string): Promise<PetRow | null> {

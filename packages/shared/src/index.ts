@@ -1,4 +1,4 @@
 export * from './api';
-export * from './code';
+export * from './slug';
 export * from './constants';
 export * from './schemas';

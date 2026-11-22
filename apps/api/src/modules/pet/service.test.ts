@@ -10,7 +10,7 @@ function row(id: string, slot: number, ownerId = 'owner'): PetRow {
     id,
     ownerId,
     slot,
-    code: null,
+    slug: null,
     name: 'Test pet',
     species: 'dog',
     breed: null,
@@ -27,29 +27,37 @@ function repositories(initial: Array<{ pet: PetRow; photos?: Array<{ id: string;
     pet: entry.pet,
     photos: (entry.photos ?? []).map((photo) => ({ ...photo, publicUrl: `https://cdn.test/${photo.uploadId}` })),
   }));
+  /** 发过的 slug 都留着（和真实仓库一样），改名后旧 slug 仍指向这只宠物 */
+  const history = new Map<string, string>();
+  for (const entry of initial) if (entry.pet.slug) history.set(entry.pet.slug, entry.pet.id);
   const repo = {
     listSlots: vi.fn(async () => rows.map((entry) => entry.pet.slot)),
     listAllWithPhotos: vi.fn(async () => rows),
     getById: vi.fn(async (id: string) => rows.find((entry) => entry.pet.id === id)?.pet ?? null),
     insertWithPhotos: vi.fn(async (pet: PetRow, photos: Array<{ id: string; uploadId: string; role: string; position: number }>) => {
       rows.push({ pet, photos: photos.map((photo) => ({ ...photo, publicUrl: `https://cdn.test/${photo.uploadId}` })) });
+      if (pet.slug) history.set(pet.slug, pet.id);
     }),
-    updateWithPhotos: vi.fn(async (id: string, patch: Partial<PetRow>, photos?: Array<{ id: string; uploadId: string; role: string; position: number }>) => {
+    updateWithPhotos: vi.fn(async (id: string, patch: Partial<PetRow>, photos?: Array<{ id: string; uploadId: string; role: string; position: number }>, newSlug?: string) => {
       const entry = rows.find((item) => item.pet.id === id);
       if (!entry) return;
       Object.assign(entry.pet, patch);
+      if (newSlug) history.set(newSlug, id);
       if (photos) entry.photos = photos.map((photo) => ({ ...photo, publicUrl: `https://cdn.test/${photo.uploadId}` }));
     }),
     delete: vi.fn(async (id: string) => {
       const index = rows.findIndex((entry) => entry.pet.id === id);
       if (index >= 0) rows.splice(index, 1);
     }),
-    setCodes: vi.fn(async (updates: Array<{ id: string; code: string }>) => {
+    setSlugs: vi.fn(async (updates: Array<{ id: string; slug: string }>) => {
       for (const update of updates) {
         const entry = rows.find((item) => item.pet.id === update.id);
-        if (entry) entry.pet.code = update.code;
+        if (entry) entry.pet.slug = update.slug;
+        history.set(update.slug, update.id);
       }
     }),
+    listSlugs: vi.fn(async () => [...history.keys()]),
+    slugOwner: vi.fn(async (slug: string) => history.get(slug) ?? null),
   };
   const uploads = {
     getById: vi.fn(async (id: string) => ({ id, ownerId: 'owner', status: 'completed' })),
@@ -76,26 +84,38 @@ describe('pet creation and updates', () => {
     expect(dto.passedDate).toBeNull();
     expect(dto.message).toBeNull();
     expect(dto.photos).toEqual([]);
-    expect(dto.code).toMatch(/^[0-9a-z]{8}$/);
+    expect(dto.slug).toMatch(/^only-name$/);
     expect(repo.insertWithPhotos).toHaveBeenCalledTimes(1);
   });
 
-  it('finds a pet by its public share code', async () => {
+  it('finds a pet by its public slug, including after a rename', async () => {
     const { repo, uploads } = repositories();
     const service = createPetService(repo, uploads);
     const created = await service.create('owner', { name: 'Shared', species: 'cat' });
-    await expect(service.get(created.code)).resolves.toMatchObject({ id: created.id, code: created.code });
-    await expect(service.get(`shared-${created.code}`)).resolves.toMatchObject({ id: created.id });
+    expect(created.slug).toBe('shared');
+    await expect(service.get(created.slug)).resolves.toMatchObject({ id: created.id });
+    const renamed = await service.update('owner', created.id, { name: 'Renamed' });
+    expect(renamed.slug).toBe('renamed');
+    await expect(service.get('shared')).resolves.toMatchObject({ id: created.id, slug: 'renamed' });
   });
 
-  it('gives old pets a code the first time they are read', async () => {
+  it('numbers duplicate names instead of sharing a slug', async () => {
+    const { repo, uploads } = repositories();
+    const service = createPetService(repo, uploads);
+    const first = await service.create('owner', { name: 'Doudou', species: 'dog' });
+    const second = await service.create('owner', { name: 'Doudou', species: 'dog' });
+    expect(first.slug).toBe('doudou');
+    expect(second.slug).toBe('doudou-2');
+  });
+
+  it('gives old pets a slug the first time they are read', async () => {
     const { repo, uploads } = repositories([{ pet: row('old-pet', 0) }]);
     const service = createPetService(repo, uploads);
     const [pet] = await service.list();
-    expect(pet?.code).toMatch(/^[0-9a-z]{8}$/);
-    expect(repo.setCodes).toHaveBeenCalledTimes(1);
-    await expect(service.get('old-pet')).resolves.toMatchObject({ code: pet?.code });
-    expect(repo.setCodes).toHaveBeenCalledTimes(1);
+    expect(pet?.slug).toBe('test-pet');
+    expect(repo.setSlugs).toHaveBeenCalledTimes(1);
+    await expect(service.get('old-pet')).resolves.toMatchObject({ slug: pet?.slug });
+    expect(repo.setSlugs).toHaveBeenCalledTimes(1);
   });
 
   it('retries the next smallest slot after a concurrent unique conflict', async () => {

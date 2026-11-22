@@ -1,7 +1,6 @@
 import type { CreatePetInput, PetDto, TributeCounts, UpdatePetInput } from '@paw/shared';
-import { codeFromLink, GALLERY_CAPACITY } from '@paw/shared';
+import { freeSlug, GALLERY_CAPACITY, petSlug } from '@paw/shared';
 import { err, errorChainMatches } from '../../lib/errors';
-import { newPublicCode } from '../../lib/public-code';
 import type { UploadRepository } from '../upload/repository';
 import type { PetRepository } from './repository';
 import { toPetDto } from './mapper';
@@ -24,24 +23,34 @@ export function createPetService(
 ) {
   const loadCounts = () => (tributes ? tributes.countsByPet() : Promise.resolve(new Map<string, TributeCounts>()));
 
-  /**
-   * 迁移前创建的宠物没有分享短码：第一次读到的时候补上并写回。
-   * 同一只宠物并发补码时最后写入的生效，概率很低，而且只发生一次。
-   */
   type LoadedRow = Awaited<ReturnType<PetRepository['listAllWithPhotos']>>[number];
-  async function ensureCodes(rows: LoadedRow[]) {
-    const missing = rows.filter((row) => !row.pet.code);
+
+  /**
+   * 迁移前创建的宠物没有 slug：第一次读到的时候按名字补上并写回。
+   * 同一只宠物并发补名时最后写入的生效，概率很低，而且只发生一次。
+   */
+  async function ensureSlugs(rows: LoadedRow[]) {
+    const missing = rows.filter((row) => !row.pet.slug);
     if (!missing.length) return;
-    const used = new Set(rows.map((row) => row.pet.code).filter((code): code is string => Boolean(code)));
-    const updates: Array<{ id: string; code: string }> = [];
+    const taken = new Set(await petRepo.listSlugs());
+    const updates: Array<{ id: string; slug: string }> = [];
     for (const row of missing) {
-      let code = newPublicCode();
-      while (used.has(code)) code = newPublicCode();
-      used.add(code);
-      row.pet.code = code;
-      updates.push({ id: row.pet.id, code });
+      const slug = freeSlug(petSlug(row.pet.name), taken);
+      taken.add(slug);
+      row.pet.slug = slug;
+      updates.push({ id: row.pet.id, slug });
     }
-    await petRepo.setCodes(updates);
+    await petRepo.setSlugs(updates);
+  }
+
+  /** 改名字时换一个 slug；算出来还是原来那个就返回 null，什么也不动 */
+  async function nextSlug(current: string | null, name: string): Promise<string | null> {
+    const base = petSlug(name);
+    if (base === current) return null;
+    const taken = new Set(await petRepo.listSlugs());
+    if (current) taken.delete(current);
+    const slug = freeSlug(base, taken);
+    return slug === current ? null : slug;
   }
 
   return {
@@ -51,20 +60,20 @@ export function createPetService(
 
     async list(viewerUserId?: string | null): Promise<PetDto[]> {
       const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
-      await ensureCodes(rows);
+      await ensureSlugs(rows);
       return rows.map(({ pet: row, photos }) => toPetDto(row, photos, viewerUserId, counts.get(row.id)));
     },
 
-    /** idOrCode 既可以是 UUID，也可以是分享链接里的公开短码 */
-    async get(idOrCode: string, viewerUserId?: string | null): Promise<PetDto> {
+    /** idOrSlug 既可以是 UUID，也可以是 /p/ 后面那段；改过名的旧链接也认 */
+    async get(idOrSlug: string, viewerUserId?: string | null): Promise<PetDto> {
       const [rows, counts] = await Promise.all([petRepo.listAllWithPhotos(), loadCounts()]);
-      const code = codeFromLink(idOrCode);
-      const hit =
-        rows.find((row) => row.pet.id === idOrCode) ??
-        rows.find((row) => row.pet.code === idOrCode) ??
-        (code ? rows.find((row) => row.pet.code === code) : undefined);
+      let hit = rows.find((row) => row.pet.id === idOrSlug) ?? rows.find((row) => row.pet.slug === idOrSlug);
+      if (!hit) {
+        const ownerId = await petRepo.slugOwner(idOrSlug);
+        if (ownerId) hit = rows.find((row) => row.pet.id === ownerId);
+      }
       if (!hit) throw err.notFound('pet_not_found');
-      await ensureCodes(rows);
+      await ensureSlugs(rows);
       return toPetDto(hit.pet, hit.photos, viewerUserId, counts.get(hit.pet.id));
     },
 
@@ -74,14 +83,15 @@ export function createPetService(
         ...(input.galleryUploadIds ?? []),
       ];
       await assertCompletedUploads(ownerId, uploadIds, uploadRepo);
+      const base = petSlug(input.name);
 
       // 唯一索引负责最后一道并发保护；冲突时重新找最小空位，而不是误报墙满
       for (let attempt = 0; attempt < GALLERY_CAPACITY; attempt++) {
-        const used = await petRepo.listSlots();
+        const [used, taken] = await Promise.all([petRepo.listSlots(), petRepo.listSlugs()]);
         const slot = findFreeSlot(used);
         if (slot === null) throw err.galleryFull();
         const id = crypto.randomUUID();
-        const code = newPublicCode();
+        const slug = freeSlug(base, new Set(taken));
         const now = new Date();
         const photoRows = buildPhotoRows(id, input.mainUploadId, input.galleryUploadIds ?? []);
         try {
@@ -89,7 +99,7 @@ export function createPetService(
             id,
             ownerId,
             slot,
-            code,
+            slug,
             name: input.name,
             species: input.species,
             breed: input.breed ?? null,
@@ -101,7 +111,7 @@ export function createPetService(
           }, photoRows);
           return await this.get(id, ownerId);
         } catch (error) {
-          if (isSlotUniqueViolation(error) || isCodeUniqueViolation(error)) continue;
+          if (isSlotUniqueViolation(error) || isSlugUniqueViolation(error)) continue;
           throw error;
         }
       }
@@ -119,22 +129,26 @@ export function createPetService(
       ];
       if (uploadIds.length) await assertCompletedUploads(ownerId, uploadIds, uploadRepo);
 
+      const freshSlug = input.name !== undefined && input.name !== row.name
+        ? await nextSlug(row.slug, input.name)
+        : null;
       const now = new Date();
       const patch = {
         ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(freshSlug ? { slug: freshSlug } : {}),
         ...(input.species !== undefined ? { species: input.species } : {}),
         ...(input.breed !== undefined ? { breed: input.breed ?? null } : {}),
         ...(input.birthDate !== undefined ? { birthDate: input.birthDate ?? null } : {}),
-        ...(input.passedDate !== undefined ? { passedDate: input.passedDate } : {}),
+        ...(input.passedDate !== undefined ? { passedDate: input.passedDate ?? null } : {}),
         ...(input.message !== undefined ? { message: input.message } : {}),
         updatedAt: now,
       };
-      if (input.mainUploadId !== undefined || input.galleryUploadIds !== undefined) {
-        const photoRows = buildPhotoRows(id, input.mainUploadId, input.galleryUploadIds ?? []);
-        await petRepo.updateWithPhotos(id, patch, photoRows);
-      } else {
-        await petRepo.updateWithPhotos(id, patch);
-      }
+      const replacePhotos = input.mainUploadId !== undefined || input.galleryUploadIds !== undefined;
+      const photoRows = replacePhotos ? buildPhotoRows(id, input.mainUploadId, input.galleryUploadIds ?? []) : undefined;
+      if (photoRows && freshSlug) await petRepo.updateWithPhotos(id, patch, photoRows, freshSlug);
+      else if (photoRows) await petRepo.updateWithPhotos(id, patch, photoRows);
+      else if (freshSlug) await petRepo.updateWithPhotos(id, patch, undefined, freshSlug);
+      else await petRepo.updateWithPhotos(id, patch);
 
       return this.get(id, ownerId);
     },
@@ -181,6 +195,6 @@ function isSlotUniqueViolation(error: unknown) {
   return errorChainMatches(error, /pet_slot_unique|UNIQUE constraint failed: pet\.slot/i);
 }
 
-function isCodeUniqueViolation(error: unknown) {
-  return errorChainMatches(error, /pet_code_unique|UNIQUE constraint failed: pet\.code/i);
+function isSlugUniqueViolation(error: unknown) {
+  return errorChainMatches(error, /pet_slug_unique|pet_slug\.slug|UNIQUE constraint failed: pet\.slug/i);
 }

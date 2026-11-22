@@ -59,8 +59,8 @@ export const pet = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     slot: integer('slot').notNull(),
-    /** 分享链接里的公开短码；老数据补码前是 null */
-    code: text('code'),
+    /** 分享链接里 /p/ 后面那段；老数据在第一次读到的时候补 */
+    slug: text('slug'),
     name: text('name').notNull(),
     species: text('species').notNull(),
     breed: text('breed'),
@@ -72,10 +72,16 @@ export const pet = sqliteTable(
   },
   (t) => ({
     slotUnique: uniqueIndex('pet_slot_unique').on(t.slot),
-    codeUnique: uniqueIndex('pet_code_unique').on(t.code),
+    slugUnique: uniqueIndex('pet_slug_unique').on(t.slug),
     ownerIdx: index('pet_owner_idx').on(t.ownerId),
   }),
 );
+
+/** 发过的 slug 都留着：改名后旧链接还能找到它，删掉之后这个名字也不会被后来的人捡走 */
+export const petSlug = sqliteTable('pet_slug', {
+  slug: text('slug').primaryKey().notNull(),
+  petId: text('pet_id').references(() => pet.id, { onDelete: 'set null' }),
+});
 
 export const upload = sqliteTable(
   'upload',
