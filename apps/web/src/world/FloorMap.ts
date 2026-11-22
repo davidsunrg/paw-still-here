@@ -51,10 +51,7 @@ function mapTexture(floor: number) {
     for (const side of [-1, 1]) {
       for (const g of [0, 1]) {
         const base = side * (10.6 + g * 17.9 + shift);
-        for (const dx of [-4.8, 0, 4.8]) {
-          const x = base + side * dx;
-          ctx.fillRect(X(x - 2.4), Y(z) - 2, 4.8 * s, 4);
-        }
+        ctx.fillRect(X(base - 7.2), Y(z) - 2, 14.4 * s, 4);
       }
     }
   }

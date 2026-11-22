@@ -10,7 +10,7 @@ import type { World } from './World';
 
 /** 短墙模块的尺寸（米）：宽 4.8、厚 0.35、高 4.8，单面 4 列 × 4 排 = 16 幅 */
 const MOD = { w: 4.8, t: 0.35, h: 4.8, base: 0.12 };
-const COL_X = [-1.8, -0.6, 0.6, 1.8];
+const COL_PITCH = 1.2;
 const ROW_Y = [1.15, 2.15, 3.05, 3.8];
 const FRAME = [0.9, 0.9, 0.65, 0.65];
 const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
@@ -46,30 +46,32 @@ function offset(rotY: number, lx: number, d: number): [number, number] {
   return [rx * lx + nx * d, rz * lx + nz * d];
 }
 
-/** 一块短墙：底座、墙身、压顶，两面各 16 格 */
-function buildModule(
+/** 一整面墙：底座、墙身、压顶，两面各 cols × 4 格；cols=12 就是 14.4m 的长墙 */
+function buildWall(
   w: World,
   cells: Array<{ section: Section; cell: number }>,
   start: number,
   mx: number,
   mz: number,
+  cols: number,
 ): { shell: ShellCell[]; next: number } {
   const { kit } = w;
-  kit.box(mx, MOD.base / 2, mz, MOD.w, MOD.base, MOD.t + 0.06, BASE);
-  kit.box(mx, MOD.base + MOD.h / 2, mz, MOD.w, MOD.h, MOD.t, WALL);
-  kit.box(mx, MOD.base + MOD.h + 0.03, mz, MOD.w + 0.06, 0.06, MOD.t + 0.08, CAP);
-  w.collide(mx, mz, MOD.w + 0.06, MOD.t + 0.12, true);
+  const width = cols * COL_PITCH;
+  kit.box(mx, MOD.base / 2, mz, width, MOD.base, MOD.t + 0.06, BASE);
+  kit.box(mx, MOD.base + MOD.h / 2, mz, width, MOD.h, MOD.t, WALL);
+  kit.box(mx, MOD.base + MOD.h + 0.03, mz, width + 0.06, 0.06, MOD.t + 0.08, CAP);
+  w.collide(mx, mz, width + 0.06, MOD.t + 0.12, true);
 
   const shell: ShellCell[] = [];
   let idx = start;
   for (const face of [0, Math.PI]) {
     const rotY = face;
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < cols; c++) {
       for (let r = 0; r < 4; r++) {
         const meta = cells[idx];
         const size = FRAME[r]!;
         const y = ROW_Y[r]!;
-        const lx = COL_X[c]!;
+        const lx = (c - (cols - 1) / 2) * COL_PITCH;
         const color = FRAME_COLORS[(r + c) % FRAME_COLORS.length]!;
         if (meta) {
           const [ox, oz] = offset(rotY, lx, MOD.t / 2 + 0.02);
@@ -213,7 +215,6 @@ function buildHallRoom(w: World, o: FloorOrigin, zone: 'hall' | 'upper') {
 
 /** 大厅里的短墙：3 块入口墙 + 6 排 × 10 块 */
 function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[] {
-  const { kit } = w;
   buildHallRoom(w, o, zone);
   const cells = floorCells();
   const shell: ShellCell[] = [];
@@ -226,16 +227,9 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
     for (const side of [-1, 1] as const) {
       for (const g of [0, 1]) {
         const base = o.x + side * (10.6 + g * 17.9 + shift);
-        for (const dx of [-4.8, 0, 4.8]) {
-          const x = base + side * dx;
-          const r = buildModule(w, cells, idx, x, z);
-          shell.push(...r.shell);
-          idx = r.next;
-        }
-        // 三段之间的竖缝用窄壁柱收一下
-        for (const dx of [-2.4, 2.4]) {
-          kit.box(base + side * dx, MOD.base + MOD.h / 2, z, 0.1, MOD.h, MOD.t + 0.04, 0xe3dccf);
-        }
+        const r = buildWall(w, cells, idx, base, z, 12);
+        shell.push(...r.shell);
+        idx = r.next;
       }
     }
   }
