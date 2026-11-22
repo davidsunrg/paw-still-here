@@ -172,11 +172,15 @@ export const CUSTOM_PETS = [
 
 ### 分享链接
 
-纪念角里拿到的分享链接是 `/?pet=名字-短码`，例如 `/?pet=peanut-4k7q2m9x`、`/?pet=豆豆-4k7q2m9x`。
+纪念角里拿到的分享链接是 `/p/名字`，例如 `/p/peanut`、`/p/豆豆`、`/p/モモ`。
 
-前半截是名字，只为了好看：中文、日文、俄文都按原样保留，改名之后下次分享就是新名字。后半截 8 位小写短码才是身份，前端和服务端都只认它，所以改名、重名、甚至把前半截删掉，链接都还能打开。短码在创建宠物时随机生成（去掉 i l o u 的 base32），和 UUID 无关，也不暴露创建顺序；同一个短码只属于一只宠物。
+名字按原样保留（中文、日文、俄文都不转写），只去掉标点和 emoji，太长时按 UTF-8 字节截断。重名时后面加数字：`/p/豆豆`、`/p/豆豆-2`、`/p/豆豆-3`，先来的拿没有数字的那个。
 
-迁移前创建的老宠物没有短码，第一次被读到时会自动补上并写回（`pet.code`，唯一索引 `pet_code_unique`）。本地改了表之后跑一次 `pnpm --filter @paw/api db:migrate:local`，线上用 `npx wrangler d1 migrations apply paw --remote`。
+- **改名**：保存时换成新名字的 slug（`/p/豆豆` → `/p/小黑`），旧地址仍然能打开，会自动跳到新地址。
+- **删除**：名字继续被占着，不会被后来同名的宠物捡走，所以早先发出去的链接不会突然指向另一只宠物；代价是删掉之后新来的同名宠物从 `名字-2` 开始。
+- 早期分享的 `/?pet=<uuid>` 链接也还能用，打开后会换成 `/p/名字`。
+
+slug 存在 `pet.slug`（唯一索引），发过的都记在 `pet_slug` 里做别名和占位；迁移前创建的老宠物在第一次被读到时会按名字补上。本地改了表之后跑一次 `pnpm --filter @paw/api db:migrate:local`，线上用 `npx wrangler d1 migrations apply paw --remote`。线上前端要能对 `/p/*` 回落到 `index.html`（Cloudflare Pages 放一个 `public/_redirects`；Workers 静态资源用 `not_found_handling = "single-page-application"`）。
 
 ### 替换照片
 

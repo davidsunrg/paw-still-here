@@ -1,13 +1,15 @@
+import type { PetDto } from '@paw/shared';
 import { prepareApp } from './api/bootstrap';
+import { apiFetch } from './api/client';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CONFIG } from './config';
-import { petLinkToken } from './data/pet-link';
-import { findPetByLink, PETS, replaceSlotPet } from './data/pets';
+import { findPetByLink, petById, PETS, replaceSlotPet } from './data/pets';
 import { petFromDto } from './data/pets-api';
+import { linkToken, petPath } from './data/share-link';
 import { prefs, store } from './data/store';
 import { tributes } from './data/tributes';
 import { STR } from './i18n';
@@ -822,24 +824,32 @@ async function boot() {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
   ui.ready();
 
-  // 专属链接 /?pet=<编号>：入口按钮写它的名字，按下后直接到它那里
-  const linkId = new URLSearchParams(location.search).get('pet');
-  if (linkId) {
-    const pet = findPetByLink(linkId);
-    if (pet?.isReal) {
+  // 专属链接 /p/<名字>：入口按钮写它的名字，按下后直接到它那里
+  const token = linkToken(location.pathname, location.search);
+  if (token) {
+    let pet = findPetByLink(token);
+    // 改过名的旧链接：本地列表里找不到，问一下服务端这个名字现在是谁的
+    if (!pet && bootstrap.apiOnline) {
+      try {
+        const dto = await apiFetch<PetDto>(`/api/pets/${encodeURIComponent(token)}`);
+        pet = petById.get(dto.id);
+      } catch {
+        // 链接不对或网络不行：下面统一按“找不到了”处理
+      }
+    }
+    if (pet?.isReal && pet.slug) {
       arrival = pet.slot;
       ui.setEnterLabel(STR.enterVisit(pet.name));
-      // 名字改过、或者链接里只写了短码：把地址栏换回当前名字，但不打断访客
-      const canonical = petLinkToken(pet);
-      if (linkId !== canonical) {
-        const url = new URL(location.href);
-        url.searchParams.set('pet', canonical);
-        history.replaceState(null, '', url);
-      }
+      // 名字改过、或者用的是旧格式链接：把地址栏换回当前名字，但不打断访客
+      const url = new URL(location.href);
+      url.searchParams.delete('pet');
+      url.pathname = petPath(pet.slug);
+      if (url.href !== location.href) history.replaceState(null, '', url);
     } else {
       // 它已经不在了（被主人删掉，或者链接不对）：照常进来，说一声，地址改回去
       const url = new URL(location.href);
       url.searchParams.delete('pet');
+      url.pathname = '/';
       history.replaceState(null, '', url);
       ui.toast(STR.linkMissing);
     }

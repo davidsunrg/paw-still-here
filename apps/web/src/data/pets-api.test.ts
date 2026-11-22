@@ -12,7 +12,7 @@ function dto(slot: number): PetDto {
   const galleryUploadId = crypto.randomUUID();
   return {
     id: crypto.randomUUID(),
-    code: 'abcd2345',
+    slug: 'real-pet',
     slot,
     name: 'Real pet',
     species: 'cat',

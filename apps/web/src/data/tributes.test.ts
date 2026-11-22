@@ -5,7 +5,7 @@ import { tributes } from './tributes';
 function dto(id: string, flower = 0): PetDto {
   return {
     id,
-    code: 'abcd2345',
+    slug: 'real-pet',
     slot: 0,
     name: 'Real pet',
     species: 'cat',
