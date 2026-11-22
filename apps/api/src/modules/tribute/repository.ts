@@ -175,6 +175,44 @@ export function createTributeRepository(db: Db) {
       return out;
     },
 
+    /**
+     * 星火账本：这位访客每天做了多少件事（按天、按种类分组）。
+     * 礼物和仪式在 gesture；信、爱心、回话在各自的表里，这里合成一份。
+     */
+    async sparkDays(userId: string): Promise<Array<{ day: string; kind: string; c: number }>> {
+      const letterDay = sql<string>`date(${letter.createdAt} / 1000, 'unixepoch')`;
+      const heartDay = sql<string>`date(${letterHeart.createdAt} / 1000, 'unixepoch')`;
+      const replyDay = sql<string>`date(${letterReply.createdAt} / 1000, 'unixepoch')`;
+      const [gestures, letters, hearts, replies] = await Promise.all([
+        db
+          .select({ day: gesture.day, kind: gesture.kind, c: sql<number>`count(*)` })
+          .from(gesture)
+          .where(eq(gesture.userId, userId))
+          .groupBy(gesture.day, gesture.kind),
+        db
+          .select({ day: letterDay, c: sql<number>`count(*)` })
+          .from(letter)
+          .where(eq(letter.userId, userId))
+          .groupBy(letterDay),
+        db
+          .select({ day: heartDay, c: sql<number>`count(*)` })
+          .from(letterHeart)
+          .where(eq(letterHeart.userId, userId))
+          .groupBy(heartDay),
+        db
+          .select({ day: replyDay, c: sql<number>`count(*)` })
+          .from(letterReply)
+          .where(eq(letterReply.userId, userId))
+          .groupBy(replyDay),
+      ]);
+      return [
+        ...gestures.map((row) => ({ day: row.day, kind: row.kind, c: Number(row.c) })),
+        ...letters.map((row) => ({ day: row.day, kind: 'letter', c: Number(row.c) })),
+        ...hearts.map((row) => ({ day: row.day, kind: 'heart', c: Number(row.c) })),
+        ...replies.map((row) => ({ day: row.day, kind: 'reply', c: Number(row.c) })),
+      ];
+    },
+
     /** 这位访客举报过、不该再看到的信 */
     async hiddenFor(letterIds: string[], viewerId?: string | null): Promise<Set<string>> {
       if (!viewerId || !letterIds.length) return new Set();

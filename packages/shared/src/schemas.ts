@@ -97,6 +97,17 @@ export const letterDtoSchema = z.object({
 });
 
 export const createReplySchema = z.object({ text: z.string().trim().min(1).max(REPLY_MAX) });
+
+/** 星火：这位访客终身累计的心意（每天最多 cap 点），tier 是已到达的里程碑数 */
+export const sparksDtoSchema = z.object({
+  lifetime: count,
+  today: count,
+  cap: count,
+  tier: count,
+  next: count.nullable(),
+  milestones: z.array(count),
+});
+export const meDtoSchema = z.object({ sparks: sparksDtoSchema });
 export const heartDtoSchema = z.object({ hearts: z.number().int().nonnegative(), hearted: z.boolean() });
 
 /** 进入纪念角时读的详情：总数、每种礼物最近若干件的外观（旧的在前）、最近的信（新的在前） */
@@ -148,4 +159,6 @@ export type LetterDto = z.infer<typeof letterDtoSchema>;
 export type LetterReplyDto = z.infer<typeof letterReplyDtoSchema>;
 export type CreateReplyInput = z.infer<typeof createReplySchema>;
 export type HeartDto = z.infer<typeof heartDtoSchema>;
+export type SparksDto = z.infer<typeof sparksDtoSchema>;
+export type MeDto = z.infer<typeof meDtoSchema>;
 export type PetTributesDto = z.infer<typeof petTributesDtoSchema>;

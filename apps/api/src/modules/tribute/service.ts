@@ -8,6 +8,7 @@ import {
   TRIBUTE_VARIANTS,
   type HallDto,
   type HeartDto,
+  type SparksDto,
   type LetterDto,
   type LetterReplyDto,
   type PetTributesDto,
@@ -19,6 +20,22 @@ import {
 import { err, errorChainMatches } from '../../lib/errors';
 import type { PetRepository } from '../pet/repository';
 import type { LetterRow, ReplyRow, TributeRepository } from './repository';
+
+/** 星火：每件心意的点数和每天的上限；里程碑只解锁外观 */
+const SPARK_CAP = 20;
+const SPARK_MILESTONES = [10, 30, 60, 100, 200];
+const SPARK_WEIGHTS: Record<string, number> = {
+  candle: 1,
+  flower: 2,
+  snack: 1,
+  toy: 1,
+  letter: 3,
+  heart: 1,
+  reply: 2,
+  river: 2,
+  sky: 2,
+  fire: 2,
+};
 
 /** 详情里每种礼物最多带回多少件的外观、最多带回多少封信 */
 const GIFTS_SHOWN = 60;
@@ -150,6 +167,22 @@ export function createTributeService(
         mine: viewerUserId ? { river: mineRiver, sky: mineSky } : null,
         limits: { ...RITUAL_LIMITS },
       };
+    },
+
+    /** 星火：终身累计；每天最多 CAP 点，到了也只算 CAP */
+    async sparks(userId: string, now = clock.now()): Promise<SparksDto> {
+      const rows = await repo.sparkDays(userId);
+      const days = new Map<string, number>();
+      for (const row of rows) {
+        const weight = SPARK_WEIGHTS[row.kind] ?? 1;
+        days.set(row.day, (days.get(row.day) ?? 0) + weight * row.c);
+      }
+      let lifetime = 0;
+      for (const raw of days.values()) lifetime += Math.min(SPARK_CAP, raw);
+      const todayRaw = days.get(dayOf(now)) ?? 0;
+      const tier = SPARK_MILESTONES.filter((m) => lifetime >= m).length;
+      const next = SPARK_MILESTONES.find((m) => lifetime < m) ?? null;
+      return { lifetime, today: Math.min(SPARK_CAP, todayRaw), cap: SPARK_CAP, tier, next, milestones: SPARK_MILESTONES };
     },
 
     /** 送 / 收回一颗爱心；每天最多 HEARTS_PER_DAY 颗 */

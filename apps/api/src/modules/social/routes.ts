@@ -17,6 +17,13 @@ function requireUser(userId: string | null): string {
   return userId;
 }
 
+/** 这位访客的星火：终身累计、今天用了多少、下一个里程碑 */
+socialRoutes.get('/me', async (c) => {
+  const userId = requireUser(c.get('userId'));
+  const sparks = await c.get('deps').tributeService.sparks(userId);
+  return c.json({ sparks });
+});
+
 /** 送一颗爱心 */
 socialRoutes.put('/letters/:id/heart', async (c) => {
   const userId = requireUser(c.get('userId'));

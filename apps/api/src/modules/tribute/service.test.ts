@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TributeCounts, TributeKind } from '@paw/shared';
 import type { PetRepository } from '../pet/repository';
 import { emptyCounts, type LetterRow, type ReplyRow, type RitualRow, type TributeRepository, type TributeRow } from './repository';
@@ -68,6 +68,7 @@ function setup() {
     async countRitualsSince(kind: string, fromDay: string) {
       return rituals.filter((row) => row.kind === kind && row.day >= fromDay).length;
     },
+    sparkDays: vi.fn(async (_userId: string) => [] as Array<{ day: string; kind: string; c: number }>),
     async heartsFor(letterIds: string[], viewerId?: string | null) {
       const out = new Map<string, { count: number; hearted: boolean }>();
       for (const id of letterIds) out.set(id, { count: 0, hearted: false });
@@ -136,7 +137,7 @@ function setup() {
   } as unknown as Pick<PetRepository, 'getById'>;
 
   const service = createTributeService(repo, pets, { now: () => clock.at, random: () => clock.roll });
-  return { service, clock, tributes, rituals, letters };
+  return { service, clock, repo, tributes, rituals, letters };
 }
 
 describe('leaving gifts', () => {
@@ -235,6 +236,32 @@ describe('summary', () => {
 
     const summary = await service.summary('pet-1', 'owner', lastSeen);
     expect(summary.fresh).toEqual({ flower: 1, candle: 0, snack: 0, toy: 0, letter: 1 });
+  });
+});
+
+describe('sparks', () => {
+  it('weights each kind, caps a day at 20 and counts milestones', async () => {
+    const { repo, service, clock } = setup();
+    repo.sparkDays = vi.fn(async () => [
+      { day: '2026-11-21', kind: 'candle', c: 2 },
+      { day: '2026-11-21', kind: 'letter', c: 1 },
+      { day: '2026-11-22', kind: 'river', c: 3 },
+      { day: '2026-11-22', kind: 'heart', c: 20 },
+    ]);
+    clock.at = Date.UTC(2026, 10, 22, 10);
+    await expect(service.sparks('a')).resolves.toEqual({
+      lifetime: 25,
+      today: 20,
+      cap: 20,
+      tier: 1,
+      next: 30,
+      milestones: [10, 30, 60, 100, 200],
+    });
+  });
+
+  it('starts at zero and points at the first milestone', async () => {
+    const { service } = setup();
+    await expect(service.sparks('new')).resolves.toMatchObject({ lifetime: 0, today: 0, tier: 0, next: 10 });
   });
 });
 
