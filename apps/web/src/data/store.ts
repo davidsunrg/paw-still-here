@@ -263,14 +263,29 @@ export const store = {
    * 真实宠物的要等服务器：没收下时这一件已经拿掉，Promise 以那个错误结束。
    */
   addGift(pet: Pet, kind: GiftKind): Promise<void> {
-    if (pet.isReal) return tributes.give(pet.id, kind).saved;
+    if (pet.isReal) {
+      // 灯火先加上，失败了再拿回来；石头上的痕迹和星图都靠这个数
+      pet.light = (pet.light ?? 0) + 1;
+      const saved = tributes.give(pet.id, kind).saved;
+      saved.catch(() => {
+        pet.light = Math.max(0, (pet.light ?? 1) - 1);
+      });
+      return saved;
+    }
     record(pet.id).gifts.push({ kind, v: Math.floor(Math.random() * GIFT_VARIANTS[kind]), time: Date.now() });
     save();
     return Promise.resolve();
   },
   /** 写一封信，和 addGift 一样先记上、再等服务器 */
   addLetter(pet: Pet, text: string): Promise<void> {
-    if (pet.isReal) return tributes.write(pet.id, text).saved;
+    if (pet.isReal) {
+      pet.light = (pet.light ?? 0) + 2;
+      const saved = tributes.write(pet.id, text).saved;
+      saved.catch(() => {
+        pet.light = Math.max(0, (pet.light ?? 2) - 2);
+      });
+      return saved;
+    }
     record(pet.id).letters.push({ text, time: Date.now(), petId: pet.id });
     save();
     return Promise.resolve();
@@ -367,7 +382,9 @@ export const store = {
     save();
     if (!tributes.online || (pet && !pet.isReal)) return Promise.resolve();
     return tributes.rite(kind, pet?.id).then(
-      () => undefined,
+      () => {
+        if (pet?.isReal) pet.light = (pet.light ?? 0) + (kind === 'river' ? 2 : 1);
+      },
       (error) => {
         const at = state.rites[kind].lastIndexOf(row);
         if (at >= 0) state.rites[kind].splice(at, 1);
@@ -381,7 +398,9 @@ export const store = {
     save();
     if (!tributes.online) return Promise.resolve();
     return tributes.rite('sky', pet?.isReal ? pet.id : undefined).then(
-      () => undefined,
+      () => {
+        if (pet?.isReal) pet.light = (pet.light ?? 0) + 1;
+      },
       (error) => {
         state.lanterns = Math.max(0, state.lanterns - 1);
         save();

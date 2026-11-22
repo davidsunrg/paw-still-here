@@ -104,6 +104,8 @@ export function buildSamplePetAtSlot(slot: number): Pet {
   const bMonth = 1 + Math.floor(rnd() * 12);
   const name = names[slot % names.length] ?? sample.fallbackName(slot + 1);
   const { section, cell, floor } = slotToPlacement(slot);
+  const flowers = rnd() < 0.7 ? 1 + Math.floor(rnd() * 40) : 0;
+  const candles = rnd() < 0.55 ? 1 + Math.floor(rnd() * 25) : 0;
   return {
     id: `pet-sample-${slot + 1}`,
     slot,
@@ -113,8 +115,9 @@ export function buildSamplePetAtSlot(slot: number): Pet {
     birthDate: `${year - age}-${pad(bMonth)}-${pad(1 + Math.floor(rnd() * 28))}`,
     passedDate: `${year}-${pad(month)}-${pad(day)}`,
     message: pick(sample.messages),
-    flowers: rnd() < 0.7 ? 1 + Math.floor(rnd() * 40) : 0,
-    candles: rnd() < 0.55 ? 1 + Math.floor(rnd() * 25) : 0,
+    flowers,
+    candles,
+    light: flowers + candles,
     floor,
     section: section as Section,
     cell,

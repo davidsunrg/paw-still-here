@@ -138,6 +138,7 @@ const ui = new UI({
     store.addLantern(pet).then(
       () => {
         world.sky.launch(LANTERN_LAUNCH.clone(), text, sparkTint ?? undefined);
+        if (pet) world.refreshPet(pet);
         audio.chime(true);
         ui.toast(STR.lanternToast);
         void refreshHall();
@@ -196,6 +197,7 @@ const ui = new UI({
       () => {
         // 信从小人手里飞向火堆
         world.bonfire.burn(inFront(0.35, 1.0));
+        world.refreshPet(pet);
         audio.chime(false);
         ui.toast(STR.fireToast(pet.name));
         void refreshHall();
@@ -209,6 +211,7 @@ const ui = new UI({
       () => {
         // 坐在船上放的：灯从船边落到水面上；其它时候从码头放
         if (!(inRide && world.ride.float(pet?.name ?? ''))) world.river.launch(pet?.name ?? '', sparkTint ?? undefined);
+        if (pet) world.refreshPet(pet);
         audio.chime(true);
         ui.toast(pet ? STR.riverToast(pet.name) : STR.riverToastPlain);
         void refreshHall();
