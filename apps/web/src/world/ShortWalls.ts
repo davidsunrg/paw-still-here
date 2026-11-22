@@ -14,21 +14,23 @@ const ROW_Y = [1.15, 2.15, 3.05, 3.8];
 const FRAME = [0.9, 0.9, 0.65, 0.65];
 const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
 
-/** 一块字母牌：大厅 A–T，Lobby 左墙一块「Lobby」 */
-function letterPlate(w: World, x: number, y: number, z: number, rotY: number, letter: string, height = 0.42) {
+/** 一块区间牌：A1–48 / A49–96 / Lb1–60 */
+function rangePlate(w: World, x: number, y: number, z: number, rotY: number, label: string) {
   const { kit } = w;
-  const text = textMesh(letter, { height, color: '#f4e6c9' });
-  kit.box(x, y, z, 0.66, 0.66, 0.04, 0x2f2a26, rotY);
+  const text = textMesh(label, { height: 0.24, color: '#f4e6c9' });
+  const width = Math.max(0.8, text.userData.width + 0.42);
+  kit.box(x, y, z, width, 0.44, 0.04, 0x2f2a26, rotY);
   text.position.set(x + Math.sin(rotY) * 0.024, y, z + Math.cos(rotY) * 0.024);
   text.rotation.y = rotY;
   w.scene.add(text);
 }
 
-/** 一面墙两面顶部各一块大字母：走到哪一面看到的都是同一个字母 */
-function wallLetters(w: World, mx: number, mz: number, letter: string) {
+/** 一面墙两面各一块区间牌：南面 1–48，北面 49–96 */
+function wallRanges(w: World, mx: number, mz: number, letter: string) {
   for (const face of [0, Math.PI]) {
     const d = MOD.t / 2 + 0.02;
-    letterPlate(w, mx + Math.sin(face) * d, 4.5, mz + Math.cos(face) * d, face, letter);
+    const label = face === 0 ? `${letter}1–48` : `${letter}49–96`;
+    rangePlate(w, mx + Math.sin(face) * d, 4.45, mz + Math.cos(face) * d, face, label);
   }
 }
 const WALL = 0xf0ebe2;
@@ -79,7 +81,7 @@ function buildWall(
   kit.box(mx, MOD.base + MOD.h / 2, mz, width, MOD.h, MOD.t, WALL);
   kit.box(mx, MOD.base + MOD.h + 0.03, mz, width + 0.06, 0.06, MOD.t + 0.08, CAP);
   w.collide(mx, mz, width + 0.06, MOD.t + 0.12, true);
-  wallLetters(w, mx, mz, letter);
+  wallRanges(w, mx, mz, letter);
 
   const shell: ShellCell[] = [];
   let idx = start;
@@ -123,7 +125,7 @@ function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
   const x = o.x - CONFIG.hall.w / 2 + CONFIG.wallT / 2 + 0.02;
   const shell: ShellCell[] = [];
   // 靠尽头放，避开墙上那行大字
-  letterPlate(w, x + 0.02, 4.55, o.z - 16.2, Math.PI / 2, 'Lobby', 0.2);
+  rangePlate(w, x + 0.02, 4.55, o.z - 16.2, Math.PI / 2, 'Lb1–60');
   let idx = 0;
   for (let c = 0; c < 15; c++) {
     const z = o.z - 0.9 - c * 1.15;
