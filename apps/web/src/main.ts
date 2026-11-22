@@ -292,17 +292,16 @@ function updateDiscovery() {
 let selfShow = 1;
 /** 镜头站在小屋门口：按背墙需要的取景距离计算，再换算成离房间中心多远 */
 function shrineDistance() {
-  const { room, view } = CONFIG.shrine;
+  const { d, frame } = CONFIG.cabinet;
   const t = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const aspect = window.innerWidth / window.innerHeight;
   const portrait = aspect < 0.75;
-  const body = portrait ? view.mobileBody : view.body;
-  const fill = portrait ? view.mobileFill : view.fill;
-  const byHeight = body[1] / fill[1] / t;
-  const byWidth = body[0] / fill[0] / (t * aspect);
-  // body 描述的是背墙，而镜头绕着房间中心转； doorway 防止为了凑宽度退到前墙之外
-  const doorway = portrait ? view.mobileDoorway : view.doorway;
-  return Math.max(room.d * doorway, Math.max(byHeight, byWidth) - room.d / 2);
+  const fill = portrait ? frame.mobile.fill : frame.fill;
+  // 竖屏只保证柜身和大部分柜门在画面里
+  const w = portrait ? frame.w * frame.mobile.width : frame.w;
+  const byHeight = frame.h / fill[1] / t;
+  const byWidth = w / fill[0] / (t * aspect);
+  return Math.max(byHeight, byWidth) + d / 2;
 }
 
 /** 画面暗着的时候：布置成这只宠物的角落，镜头直接切到它正前方，小人和其他访客藏起来 */

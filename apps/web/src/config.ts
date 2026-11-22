@@ -96,103 +96,38 @@ export const CONFIG = {
    * 房间坐标以地板中心为基准，+Z 朝门口；layout 的 y 以家具落点或安装点为基准。
    * 打开哪只宠物，只换茶几照片、搁板照片、窝边名字牌和礼物。
    */
+  /** 相册：sample 是示例宠物各有几张，variants 是程序占位画像的画法数量 */
   shrine: {
-    /** 客厅内部的宽、进深、高（米）；镜头固定在前墙外的门口 */
-    room: { w: 5.2, d: 3.6, h: 2.9 },
-    /** 圆茶几的半径和台面高度；窗边小矮柜的宽、深、高 */
-    table: { radius: 0.66, h: 0.4 },
-    cabinet: { w: 0.62, d: 0.4, h: 0.52 },
-    /** 茶几主照片的边长、镜头注视高度 */
-    photo: 0.34,
-    y: 1.25,
-    /** 取景：doorway 控制桌面 / 竖屏门口距离；body 与 fill 用于背墙辅助校正 */
-    view: {
-      body: [4.8, 2.8] as [number, number],
-      fill: [0.9, 0.78] as [number, number],
-      mobileBody: [1.65, 2.75] as [number, number],
-      mobileFill: [0.94, 0.68] as [number, number],
-      doorway: 0.72,
-      mobileDoorway: 0.76,
-    },
-    /**
-     * 家具布置表：at 是 [x, y, z]，yaw 是绕竖直轴的朝向，scale 是整体缩放。
-     * 桌面物件的 y 是茶几面，搁板物件的 y 是搁板面；其它家具原点在地板落点。
-     */
-    layout: {
-      sofa: { at: [-1.72, 0, -1.2] as [number, number, number], yaw: 0, scale: 1 },
-      cushionLeft: { at: [-2.14, 0.48, -1.28] as [number, number, number], yaw: -0.12, scale: 1 },
-      cushionRight: { at: [-1.3, 0.48, -1.28] as [number, number, number], yaw: 0.14, scale: 1 },
-      rug: { at: [0, 0, 0.18] as [number, number, number], yaw: 0, scale: 1 },
-      coffeeTable: { at: [0, 0, 0.18] as [number, number, number], yaw: 0, scale: 1 },
-      photo: { at: [0, 0.4, 0.18] as [number, number, number], yaw: -0.05, scale: 1 },
-      book: { at: [-0.35, 0.405, 0.28] as [number, number, number], yaw: -0.14, scale: 1 },
-      cup: { at: [0.31, 0.4, 0.38] as [number, number, number], yaw: -0.16, scale: 1 },
-      letters: { at: [-0.31, 0.415, 0.44] as [number, number, number], yaw: 0.08, scale: 1 },
-      tableVase: { at: [-0.45, 0.4, -0.04] as [number, number, number], yaw: 0, scale: 1 },
-      cabinet: { at: [1.28, 0, -1.48] as [number, number, number], yaw: 0, scale: 1 },
-      mainVase: { at: [1.28, 0.52, -1.48] as [number, number, number], yaw: 0, scale: 1 },
-      balloons: { at: [1.57, 0, -1.29] as [number, number, number], yaw: 0, scale: 1 },
-      bed: { at: [1.32, 0, -0.45] as [number, number, number], yaw: 0.12, scale: 1 },
-      bowls: { at: [1.55, 0, 0.3] as [number, number, number], yaw: -0.18, scale: 1 },
-      ball: { at: [1.12, 0, 0.52] as [number, number, number], yaw: 0.4, scale: 1 },
-      floorLamp: { at: [2.34, 0, -0.82] as [number, number, number], yaw: 0, scale: 1 },
-      shelfLower: { at: [-1.72, 1.35, -1.76] as [number, number, number], yaw: 0, scale: 1 },
-      shelfUpper: { at: [-1.72, 1.9, -1.76] as [number, number, number], yaw: 0, scale: 1 },
-      candle: { at: [-1.15, 1.39, -1.63] as [number, number, number], yaw: 0, scale: 1 },
-      plant: { at: [-2.05, 1.94, -1.66] as [number, number, number], yaw: 0, scale: 1 },
-      shelfPhotoA: { at: [-1.8, 1.39, -1.65] as [number, number, number], yaw: -0.06, scale: 1 },
-      shelfPhotoB: { at: [-1.48, 1.94, -1.65] as [number, number, number], yaw: 0.08, scale: 1 },
-      window: { at: [0, 0, -1.77] as [number, number, number], yaw: 0, scale: 1 },
-      pendant: { at: [0, 0, -0.2] as [number, number, number], yaw: 0, scale: 1 },
-    },
-    /** 沙发净宽、宠物窝半径、落地灯高；大窗宽 / 高 / 中心高；上下搁板宽度 */
-    sofa: { w: 1.7 },
-    bed: { radius: 0.58 },
-    floorLamp: { h: 1.72 },
-    window: { w: 1.65, h: 1.45, y: 1.65, stringBulbs: 6 },
-    shelf: { lowerW: 1.18, upperW: 1.02, d: 0.25 },
-    /** 灰绿墙、深红棕地板、米白布料、蜂蜜木；橙色只用于靠垫、气球等小面积 */
-    palette: {
-      wall: 0x91aaa0,
-      wallLow: 0xb9c8ba,
-      ceiling: 0xece5d8,
-      trim: 0xf2ecdf,
-      wood: 0xb77a45,
-      woodDark: 0x75503a,
-      floor: 0x704238,
-      fabric: 0xeee4d3,
-      fabricShade: 0xd7c7ae,
-      accent: 0xd57a3d,
-      brass: 0xa8834c,
-      leaf: 0x5d7f60,
-      curtain: 0xf4ead9,
-    },
-    /** 独立场景的环境反射、背景与雾；HDR 仅在开发环境替换 RoomEnvironment */
-    environment: { env: 0.35, background: 0x53645d, fogNear: 9, fogFar: 22 },
-    /** 只让太阳、灯泡和灯罩轻微发光，墙和布料自身不超过 1 */
-    glow: { sun: 1.04, shade: 1.02, bulbs: 1.65 },
-    /** 独立灯光：环境光、半球光、窗口平行光、落地灯与吊灯；主光从背墙窗户方向射入 */
-    light: {
-      ambient: 0.12,
-      hemi: 0.28,
-      sun: 1.15,
-      sunPosition: [-2, 6, -4] as [number, number, number],
-      floorLamp: 0.65,
-      pendant: 0.55,
-      shadowSize: 1024,
-    },
-    /** 主花瓶先插满 10 枝，剩余花才进茶几小花瓶；玩具散点全部位于窝边地毯 / 地板 */
-    gifts: {
-      mainVase: 10,
-      toySpots: [[1.02, 0, 0.62], [1.58, 0, 0.58], [1.96, 0, 0.02], [0.94, 0, -0.12]] as Array<[number, number, number]>,
-    },
-    /** 可摆放礼物的数量上限；candle 和 snack 只由 store 与礼物栏计数，不占这里的摆放名额 */
-    caps: { flower: 14, toy: 4, letter: 5 },
-    /** 相册：sample 是示例宠物各有几张，variants 是程序占位画像的画法数量 */
     album: {
       sample: [2, 4] as [number, number],
       variants: 4,
     },
+  },
+
+  /**
+   * 单宠物视角：独立场景里悬着的一只展示柜。米白石材、两扇玻璃门、金色相框，
+   * 柜子上方浮着名字和寄语；打开时镜头推到正面，可以左右拖动绕着看。
+   */
+  cabinet: {
+    w: 1.5,
+    h: 1.05,
+    d: 0.62,
+    wall: 0.06,
+    doors: { open: 2.45, from: 0.35 },
+    /**
+     * 取景：frame 是整个构图（两边打开的门、柜子上方的信息牌在内）的宽高，
+     * fill 是它占画面宽 / 高的比例；窄屏只框住门宽的一部分，按 mobile.fill 取比例
+     */
+    frame: {
+      w: 2.85,
+      h: 2.1,
+      fill: [0.9, 0.88] as [number, number],
+      mobile: { width: 0.9, fill: [0.96, 0.8] as [number, number] },
+    },
+    y: 1.45,
+    time: 0.9,
+    light: 0.55,
+    caps: { flower: 14, candle: 6, snack: 4, toy: 4, letter: 5 },
   },
 
   /** 换地方（进出影厅、山洞）时画面暗下去 / 亮起来各用多久（秒） */

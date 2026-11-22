@@ -1,388 +1,499 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CONFIG } from '../config';
-import { albumOf, type Pet } from '../data/pets';
+import { slotToWall } from '../data/grid';
+import type { Pet } from '../data/pets';
 import { store, type OfferKind } from '../data/store';
 import type { PhotoEntry } from './Batches';
-import { flowerStem, letter, toy } from './gifts';
-import {
-  buildBall,
-  buildBalloons,
-  buildAromaCandle,
-  buildBook,
-  buildBowls,
-  buildCabinet,
-  buildCoffeeTable,
-  buildCup,
-  buildCushion,
-  buildFloorLamp,
-  buildPendant,
-  buildPetBed,
-  buildPhotoFrame,
-  buildPlant,
-  buildRoomShell,
-  buildRoundRug,
-  buildShelf,
-  buildSofa,
-  buildVase,
-  buildWindow,
-  place,
-  roomFrameColor,
-  type RoomContext,
-} from './PetRoom';
-import { canvasTexture, drawPortrait, makeCanvas, textMesh } from './textures';
+import { candle, flowerStem, letter, snack, toy, vase } from './gifts';
+import { canvasTexture, FONT, glowTexture, makeCanvas, textMesh } from './textures';
 import type { World } from './World';
 
-const S = CONFIG.shrine;
-const LAYOUT = S.layout;
-const FLOOR = -S.y;
-const POP_TIME = 0.48;
-const CANDLE_PULSE = 0.55;
-const CANDLE_FLAME = new THREE.Color(0xffb45a);
+const S = CONFIG.cabinet;
+/** 台面高度（柜子中心为原点） */
+const FLOOR = -S.h / 2 + 0.026;
+const BACK = -S.d / 2;
+
+/** 台面上礼物的位置：相框在后方正中，礼物围着它摆开 */
+const VASE_SPOTS: Array<[number, number]> = [[-0.53, -0.1], [0.53, -0.1]];
+const FLOWERS_PER_VASE = 7;
+const SPOTS: Record<'candle' | 'snack' | 'toy', Array<[number, number]>> = {
+  candle: [[-0.37, -0.03], [0.37, -0.03], [-0.29, 0.07], [0.29, 0.07], [-0.45, 0.07], [0.45, 0.07]],
+  snack: [[-0.2, 0.22], [-0.34, 0.23], [-0.48, 0.21], [-0.62, 0.22]],
+  toy: [[0.2, 0.22], [0.33, 0.23], [0.46, 0.21], [0.59, 0.22]],
+};
+const LETTER_SPOT: [number, number] = [0, 0.215];
+
+const T = S.wall;
+const LIP = 0.018;
+const STONE = 0xe3d7c5;
+const INNER = 0xa89680;
+const CLOTH = 0xcbbba4;
+const GOLD = 0xc9a76a;
+const IVORY = 0xf0e6d3;
+const PLAQUE_Y = -S.h / 2 + LIP - (T + 0.085) / 2;
+const LABEL_W = 1.95;
+const LABEL_GAP = 0.1;
+const DROP_H = 0.28;
+const DROP_TIME = 0.6;
 
 export type ShrineHit = 'letter' | 'niche' | null;
 
-function disposeText(mesh: THREE.Mesh | null) {
-  if (!mesh) return;
-  mesh.removeFromParent();
-  const material = mesh.material as THREE.MeshBasicMaterial;
-  material.map?.dispose();
-  material.dispose();
-  mesh.geometry.dispose();
+function stoneTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  const px = ctx.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const cloud = Math.sin(x * 0.034) * Math.cos(y * 0.046) + Math.sin(x * 0.078 + y * 0.054) * 0.4;
+      const grain = Math.sin(x * 71.37 + y * 19.17) * 1.2;
+      const v = 244 + cloud * 5 + grain;
+      px.data.set([v, v - 1, v - 3, 255], (y * 256 + x) * 4);
+    }
+  }
+  ctx.putImageData(px, 0, 0);
+  return canvasTexture(c);
 }
 
-/** 单宠物视角：独立场景里的日常客厅。家具只搭一次，打开时只换照片、名字和礼物 */
+let glassTex: THREE.CanvasTexture | null = null;
+function glassTexture() {
+  if (glassTex) return glassTex;
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.fillRect(0, 0, 128, 128);
+  const streak = (at: number, width: number, alpha: number) => {
+    const g = ctx.createLinearGradient(0, 128, 128, 0);
+    g.addColorStop(Math.max(0, at - width), 'rgba(255,255,255,0)');
+    g.addColorStop(at, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(Math.min(1, at + width), 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  };
+  streak(0.38, 0.1, 0.55);
+  streak(0.56, 0.04, 0.4);
+  glassTex = canvasTexture(c);
+  return glassTex;
+}
+
+let nightTex: THREE.CanvasTexture | null = null;
+/** 和加载页同一个底：从浅蓝紫到深蓝的柔和渐变，没有地平线 */
+function nightGradient() {
+  if (nightTex) return nightTex;
+  const [c, ctx] = makeCanvas(512, 512);
+  const g = ctx.createRadialGradient(256, 154, 8, 256, 154, 440);
+  g.addColorStop(0, '#1d2050');
+  g.addColorStop(0.62, '#0b0d24');
+  g.addColorStop(1, '#0b0d24');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  nightTex = canvasTexture(c);
+  return nightTex;
+}
+
+/** 把寄语折成几行，超出的用省略号收尾；中英混排都能断行 */
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number) {
+  const tokens = text.match(/[\x21-\x7e\u00c0-\u024f]+|[\u2e80-\u9fff\uf900-\ufaff\u3040-\u30ff]|\s+/g) ?? [text];
+  const lines: string[] = [];
+  let line = '';
+  for (const tok of tokens) {
+    if (/^\s+$/.test(tok)) {
+      if (line) line += ' ';
+      continue;
+    }
+    const next = line + tok;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line.trimEnd());
+      line = tok;
+    } else line = next;
+  }
+  if (line.trim()) lines.push(line.trimEnd());
+  if (lines.length <= maxLines) return lines;
+  const shown = lines.slice(0, maxLines);
+  let last = shown[maxLines - 1]!;
+  while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+  shown[maxLines - 1] = `${last}…`;
+  return shown;
+}
+
+/** 单宠物视角：独立场景里的展示柜，玻璃门向两边打开 */
 export class Shrine {
   readonly scene = new THREE.Scene();
-  readonly center = new THREE.Vector3(0, S.y, 0);
+  readonly center = new THREE.Vector3(0, S.y + 0.36, 0);
   readonly normal = new THREE.Vector3(0, 0, 1);
   entry: PhotoEntry | null = null;
 
-  /** 可点击的家具和礼物；房间壳体不参与拾取 */
   private root = new THREE.Group();
-  private architecture = new THREE.Group();
-  private roomContext: RoomContext;
-  private mainPhoto: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private items = new THREE.Group();
   private letters = new THREE.Group();
-  private mainFlowers = new THREE.Group();
-  private tableFlowers = new THREE.Group();
-  private tableVase = new THREE.Group();
-  private toys = new THREE.Group();
-  private bowls: THREE.Group;
-  private balloons: THREE.Group;
-  private sofa: THREE.Group;
-  private cushionLeft: THREE.Group;
-  private cushionRight: THREE.Group;
-  private nameText: THREE.Mesh | null = null;
+  private doors = new THREE.Group();
+  private leaves: Array<{ hinge: THREE.Group; sign: number }> = [];
+  private photo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private label: THREE.Mesh | null = null;
+  private plaque: THREE.Mesh | null = null;
   private placed: Record<OfferKind, THREE.Object3D[]> = { flower: [], candle: [], snack: [], toy: [], letter: [] };
-  private pops: Array<{ o: THREE.Object3D; t: number; scale: THREE.Vector3; y: number }> = [];
-  private fakeShadows: THREE.Mesh[] = [];
-  private sun: THREE.DirectionalLight;
+  private drops: Array<{ o: THREE.Object3D; y: number; t: number }> = [];
   private time = 0;
-  private candlePulse = 0;
+  private opening = false;
+  private doorK = 0;
   private ray = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
+  private dustyValue = true;
+  private gold: THREE.MeshPhysicalMaterial;
+  private shiny: THREE.MeshPhysicalMaterial[] = [];
+  private lamp: THREE.PointLight;
 
   constructor(private world: World) {
-    this.scene.background = new THREE.Color(S.environment.background);
-    this.scene.fog = new THREE.Fog(S.environment.background, S.environment.fogNear, S.environment.fogFar);
-
-    // 用 RoomEnvironment 生成这间场景的环境贴图
+    this.scene.background = nightGradient();
+    this.scene.environmentIntensity = 0.24;
     const pmrem = new THREE.PMREMGenerator(world.renderer);
     const environment = new RoomEnvironment();
-    const fallback = pmrem.fromScene(environment, 0.04);
-    this.scene.environment = fallback.texture;
-    this.scene.environmentIntensity = S.environment.env;
+    const env = pmrem.fromScene(environment, 0.04);
+    this.scene.environment = env.texture;
     environment.dispose();
     pmrem.dispose();
 
-    this.scene.add(new THREE.AmbientLight(0xfff6e8, S.light.ambient));
-    this.scene.add(new THREE.HemisphereLight(0xfff1dd, 0x6d5a50, S.light.hemi));
-    this.sun = new THREE.DirectionalLight(0xffdfb5, S.light.sun);
-    this.sun.position.fromArray(S.light.sunPosition);
-    this.sun.target.position.set(0, 0, 0);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(S.light.shadowSize);
-    Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 18 });
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.025;
-    this.sun.shadow.radius = 4;
-    this.scene.add(this.sun, this.sun.target);
+    // 夜空下的一只柜子：环境光偏蓝，暖光只从柜子上方和柜内来
+    this.scene.add(new THREE.AmbientLight(0x9fb0d8, 0.22));
+    this.scene.add(new THREE.HemisphereLight(0x35406e, 0x161220, 0.5));
+    const key = new THREE.DirectionalLight(0xffdcb2, 1.15);
+    key.position.set(2.4, 4.6, 3.4);
+    key.castShadow = true;
+    key.shadow.mapSize.setScalar(1024);
+    Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.5, far: 14 });
+    this.scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0x8fa2e0, 0.45);
+    rim.position.set(-3.4, 2.6, -3.2);
+    this.scene.add(rim, rim.target);
 
-    this.root.position.copy(this.center);
-    this.architecture.position.copy(this.center);
-    this.scene.add(this.root, this.architecture);
-    this.roomContext = {
-      photoMaterial: new THREE.MeshBasicMaterial({ map: world.photos.map, color: 0xffffff }),
-      albumPhotos: [],
+    const stone = new THREE.MeshStandardMaterial({ map: stoneTexture(), color: STONE, roughness: 0.72 });
+    const inner = new THREE.MeshStandardMaterial({ color: INNER, roughness: 0.95 });
+    this.gold = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 0.65, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
+    this.shiny.push(this.gold);
+    this.root.position.set(0, S.y, 0);
+    this.scene.add(this.root);
+
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const add = (m: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, to: THREE.Object3D = this.root) => {
+      const mesh = new THREE.Mesh(box, m);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      to.add(mesh);
+      return mesh;
     };
 
-    const shell = buildRoomShell(this.roomContext);
-    shell.position.y = FLOOR;
-    this.architecture.add(shell);
-    this.architecture.add(place(buildWindow(this.roomContext), LAYOUT.window, FLOOR));
+    const OW = S.w + 2 * (T - LIP);
+    const top = S.h / 2 - LIP + T;
+    const bottom = -top;
+    const front = S.d / 2;
 
-    this.sofa = place(buildSofa(this.roomContext), LAYOUT.sofa, FLOOR);
-    this.cushionLeft = place(buildCushion(this.roomContext), LAYOUT.cushionLeft, FLOOR);
-    this.cushionRight = place(buildCushion(this.roomContext), LAYOUT.cushionRight, FLOOR);
-    this.balloons = place(buildBalloons(this.roomContext), LAYOUT.balloons, FLOOR);
-    this.bowls = place(buildBowls(this.roomContext), LAYOUT.bowls, FLOOR);
-    this.root.add(
-      this.sofa,
-      this.cushionLeft,
-      this.cushionRight,
-      place(buildRoundRug(this.roomContext), LAYOUT.rug, FLOOR),
-      place(buildCoffeeTable(this.roomContext), LAYOUT.coffeeTable, FLOOR),
-      place(buildPhotoFrame(this.roomContext, S.photo, true), LAYOUT.photo, FLOOR),
-      place(buildBook(this.roomContext), LAYOUT.book, FLOOR),
-      place(buildCup(this.roomContext), LAYOUT.cup, FLOOR),
-      place(buildCabinet(this.roomContext), LAYOUT.cabinet, FLOOR),
-      place(buildPetBed(this.roomContext), LAYOUT.bed, FLOOR),
-      this.bowls,
-      place(buildBall(this.roomContext), LAYOUT.ball, FLOOR),
-      place(buildFloorLamp(this.roomContext), LAYOUT.floorLamp, FLOOR),
-      place(buildShelf(this.roomContext, S.shelf.lowerW), LAYOUT.shelfLower, FLOOR),
-      place(buildShelf(this.roomContext, S.shelf.upperW), LAYOUT.shelfUpper, FLOOR),
-      place(buildAromaCandle(this.roomContext), LAYOUT.candle, FLOOR),
-      place(buildPlant(this.roomContext), LAYOUT.plant, FLOOR),
-      place(buildPhotoFrame(this.roomContext, 0.2), LAYOUT.shelfPhotoA, FLOOR),
-      place(buildPhotoFrame(this.roomContext, 0.18), LAYOUT.shelfPhotoB, FLOOR),
-      this.balloons,
-      place(buildPendant(this.roomContext), LAYOUT.pendant, FLOOR),
+    // 柜身：背板、内壁、两侧、顶、底
+    add(stone, 0, 0, BACK - 0.035, OW, S.h + 2 * (T - LIP), 0.04);
+    add(inner, 0, 0, BACK - 0.008, S.w, S.h, 0.016);
+    for (const sx of [-1, 1]) add(stone, sx * (S.w / 2 - LIP + T / 2), 0, 0, T, S.h, S.d);
+    add(stone, 0, top - T / 2, 0, OW, T, S.d);
+    add(stone, 0, bottom + T / 2, 0, OW, T, S.d);
+    // 顶上的两层收边和金线
+    add(stone, 0, top + 0.0175, 0.02, OW + 0.06, 0.035, S.d + 0.04);
+    add(stone, 0, top + 0.0525, 0.035, OW + 0.12, 0.035, S.d + 0.07);
+    add(this.gold, 0, top + 0.0175, front + 0.041, OW + 0.03, 0.006, 0.006);
+    // 底座 + 金线 + 名牌底板
+    add(stone, 0, bottom - 0.02, 0.025, OW + 0.06, 0.04, S.d + 0.05);
+    add(stone, 0, bottom - 0.0625, 0.045, OW + 0.14, 0.045, S.d + 0.09);
+    add(this.gold, 0, bottom - 0.02, front + 0.051, OW + 0.03, 0.006, 0.006);
+    add(stone, 0, bottom + (T - 0.085) / 2, front + 0.05, 0.7, T + 0.085, 0.1);
+    add(this.gold, 0, PLAQUE_Y, front + 0.103, 0.6, 0.1, 0.008);
+    // 台面上的衬布
+    add(new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 1 }), 0, FLOOR - 0.004, 0.01, S.w - 0.1, 0.008, S.d - 0.06);
+    // 顶部灯条
+    add(new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6c4).multiplyScalar(1.25) }), 0, S.h / 2 - LIP - 0.008, S.d / 2 - 0.07, S.w * 0.7, 0.014, 0.03);
+
+    // 金框 + 象牙卡纸 + 照片
+    add(this.gold, 0, 0.08, BACK + 0.02, 0.78, 0.78, 0.04);
+    add(new THREE.MeshStandardMaterial({ color: IVORY, roughness: 0.9 }), 0, 0.08, BACK + 0.036, 0.72, 0.72, 0.012);
+    this.photo = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.65, 0.65),
+      new THREE.MeshBasicMaterial({ map: world.photos.map, color: 0xe6e0da }),
     );
-    this.mainPhoto = this.roomContext.mainPhoto!;
+    this.photo.position.set(0, 0.08, BACK + 0.044);
+    this.root.add(this.photo);
+    this.buildDoors(add);
+    this.buildStage();
+    this.items.add(this.letters);
+    this.root.add(this.items);
 
-    // 两只花瓶一直保留各自锚点；茶几花瓶只在主花瓶插满后出现
-    const mainVase = place(new THREE.Group(), LAYOUT.mainVase, FLOOR);
-    mainVase.add(buildVase(this.roomContext), this.mainFlowers);
-    this.tableVase = place(new THREE.Group(), LAYOUT.tableVase, FLOOR);
-    this.tableVase.add(buildVase(this.roomContext, true), this.tableFlowers);
-    this.root.add(mainVase, this.tableVase);
+    // 柜内自己的灯
+    this.lamp = new THREE.PointLight(0xffd9a8, S.light, 2.2, 2);
+    this.lamp.position.set(0, S.y + 0.36, 0.08);
+    this.scene.add(this.lamp);
 
-    place(this.letters, LAYOUT.letters, FLOOR);
-    this.root.add(this.letters, this.toys);
-
-    // 两盏局部点光属于这间场景，不借用 world.pointLight，也不开阴影
-    const floorLamp = new THREE.PointLight(0xffd0a0, S.light.floorLamp, 4.5, 2);
-    floorLamp.position.copy(this.root.localToWorld(new THREE.Vector3(LAYOUT.floorLamp.at[0] - 0.42, FLOOR + S.floorLamp.h - 0.25, LAYOUT.floorLamp.at[2])));
-    const pendant = new THREE.PointLight(0xffd6a8, S.light.pendant, 5, 2);
-    pendant.position.copy(this.root.localToWorld(new THREE.Vector3(LAYOUT.pendant.at[0], FLOOR + 2.15, LAYOUT.pendant.at[2])));
-    this.scene.add(floorLamp, pendant);
-
-    this.root.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.userData.contactShadow) this.fakeShadows.push(o);
-    });
-    this.dusty = true;
-  }
-
-  /** dusty 沿用原接口名，现在表示高画质阴影；低画质使用家具下的模糊圆斑 */
-  get dusty() {
-    return this.sun.castShadow;
-  }
-
-  set dusty(on: boolean) {
-    this.sun.castShadow = on;
-    for (const mesh of this.fakeShadows) mesh.visible = !on;
+    this.root.visible = false;
+    this.scene.add(this.root);
   }
 
   get isOpen() {
     return this.entry !== null;
   }
 
-  /** 镜头始终在这间独立客厅的门口范围内 */
-  inside(x: number, z: number, margin = 0.3) {
-    if (!this.entry) return true;
-    return Math.abs(x - this.center.x) < S.room.w / 2 + 0.4 - margin && z > -S.room.d / 2 + margin && z < S.room.d / 2 + 1.8 - margin;
+  get dusty() {
+    return this.dustyValue;
+  }
+
+  set dusty(on: boolean) {
+    this.dustyValue = on;
+  }
+
+  /** 镜头可以在这只柜子周围转 */
+  inside(x: number, _z: number, margin = 0.3) {
+    return Math.abs(x - this.center.x) < 2.5 - margin;
   }
 
   open(entry: PhotoEntry) {
     this.entry = entry;
-    this.candlePulse = 0;
+    this.opening = true;
+    this.doorK = 0;
+    this.root.visible = true;
     this.setPet(entry.pet);
     this.rebuild();
-    this.root.updateMatrixWorld(true);
-    this.architecture.updateMatrixWorld(true);
   }
 
   close() {
+    this.opening = false;
+    this.doorK = 0;
+    for (const { hinge, sign } of this.leaves) hinge.rotation.y = 0;
+    this.root.visible = false;
     this.entry = null;
-    this.pops.length = 0;
-    this.candlePulse = 0;
   }
 
-  /** 它收到的东西变了（读到了服务器上最新的，或者刚放的没存上）：照现在的数量重摆一遍，不带动画 */
   refresh() {
     if (!this.entry) return;
-    this.pops.length = 0;
     this.rebuild();
   }
 
-  /** 新礼物在所属位置轻轻弹出，不再从照片上方落下 */
+  refreshPet() {
+    if (!this.entry) return;
+    this.setPet(this.entry.pet);
+    this.rebuild();
+  }
+
   drop(kind: OfferKind) {
     if (!this.entry) return;
     this.rebuild();
-    // 蜡烛永远只有一只：每次送礼只让同一只火苗跳亮，不走新增物件动画
-    if (kind === 'candle') {
-      this.candlePulse = CANDLE_PULSE;
-      return;
-    }
     const list = this.placed[kind];
     const o = list[list.length - 1];
     if (!o) return;
-    const scale = o.scale.clone();
-    this.pops.push({ o, t: 0, scale, y: o.position.y });
-    o.scale.copy(scale).multiplyScalar(0.25);
+    this.drops.push({ o, y: o.position.y, t: 0 });
+    o.position.y += DROP_H;
   }
 
   pick(clientX: number, clientY: number, camera: THREE.Camera): ShrineHit {
-    if (!this.entry) return null;
+    if (!this.root.visible) return null;
     this.ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
     this.ray.setFromCamera(this.ndc, camera);
-    const hit = this.ray.intersectObject(this.root, true)[0];
+    const under = (o: THREE.Object3D | null, g: THREE.Object3D) => {
+      for (; o; o = o.parent) if (o === g) return true;
+      return false;
+    };
+    const hit = this.ray.intersectObject(this.root, true).find((h) => !under(h.object, this.doors));
     if (!hit) return null;
-    for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === this.letters) return 'letter';
-    return 'niche';
+    return under(hit.object, this.letters) ? 'letter' : 'niche';
   }
 
   update(dt: number) {
-    if (!this.entry) return;
     this.time += dt;
-    this.balloons.rotation.z = Math.sin(this.time * 0.75) * 0.025;
-    this.candlePulse = Math.max(0, this.candlePulse - dt);
-    const flame = this.roomContext.candleFlame;
-    const glow = this.roomContext.candleGlow;
-    if (flame?.visible && glow) {
-      const flicker = 0.9 + 0.1 * Math.sin(this.time * 9.1) * Math.sin(this.time * 5.3 + 1.2);
-      const boost = this.candlePulse / CANDLE_PULSE;
-      flame.material.color.copy(CANDLE_FLAME).multiplyScalar(1.35 * flicker + 2.1 * boost);
-      flame.scale.set(0.006 * (1 + boost * 0.3), 0.014 * (0.92 + flicker * 0.08 + boost * 0.5), 0.006 * (1 + boost * 0.3));
-      flame.position.x = Math.sin(this.time * 8.3) * 0.0012;
-      glow.material.opacity = 0.14 * flicker + 0.32 * boost;
-      const size = 0.24 + boost * 0.06;
-      glow.scale.set(size, size, 1);
+    const target = this.opening ? 1 : 0;
+    if (this.doorK !== target) {
+      this.doorK = THREE.MathUtils.clamp(this.doorK + (target ? dt : -dt) / (S.time * 0.7), 0, 1);
+      const e = this.doorK * this.doorK * (3 - 2 * this.doorK);
+      const o = THREE.MathUtils.smoothstep(e, S.doors.from, 1);
+      for (const { hinge, sign } of this.leaves) hinge.rotation.y = sign * S.doors.open * o;
     }
-    for (let i = this.pops.length - 1; i >= 0; i--) {
-      const p = this.pops[i];
-      p.t = Math.min(1, p.t + dt / POP_TIME);
-      const ease = 1 - Math.pow(1 - p.t, 3);
-      const bounce = 1 + Math.sin(p.t * Math.PI) * 0.1;
-      p.o.scale.copy(p.scale).multiplyScalar((0.25 + ease * 0.75) * bounce);
-      p.o.position.y = p.y + Math.sin(p.t * Math.PI) * 0.025;
-      if (p.t >= 1) {
-        p.o.scale.copy(p.scale);
-        p.o.position.y = p.y;
-        this.pops.splice(i, 1);
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i]!;
+      d.t = Math.min(1, d.t + dt / DROP_TIME);
+      d.o.position.y = d.y + DROP_H * Math.pow(1 - d.t, 3);
+      if (d.t >= 1) this.drops.splice(i, 1);
+    }
+  }
+
+  private buildDoors(add: (m: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, to?: THREE.Object3D) => THREE.Mesh) {
+    const gold = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.35, roughness: 0.75 });
+    gold.color.multiplyScalar(0.82);
+    const glass = new THREE.MeshBasicMaterial({ map: glassTexture(), color: 0xfff8ec, transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide });
+    const axisX = S.w / 2 - LIP + T - 0.012;
+    const leafW = axisX - 0.004;
+    const leafH = S.h - 2 * LIP + 0.03;
+    const bar = 0.026;
+    const knob = new THREE.SphereGeometry(0.012, 12, 8);
+    const brass = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.3, roughness: 0.6 });
+    const pane = new THREE.PlaneGeometry(leafW - bar, leafH - bar);
+    for (const sign of [-1, 1]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(sign * axisX, 0, S.d / 2 + 0.014);
+      const cx = (-sign * leafW) / 2;
+      for (const sy of [-1, 1]) add(gold, cx, (sy * (leafH - bar)) / 2, 0, leafW, bar, 0.016, hinge);
+      for (const sx of [-1, 1]) add(gold, cx + (sx * (leafW - bar)) / 2, 0, 0, bar, leafH, 0.016, hinge);
+      const g = new THREE.Mesh(pane, glass);
+      g.position.x = cx;
+      g.renderOrder = 12;
+      const k = new THREE.Mesh(knob, brass);
+      k.position.set(-sign * (leafW - bar / 2), 0, 0.016);
+      hinge.add(g, k);
+      for (const y of [-0.3, 0.3]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.07, 10), brass);
+        pin.position.y = y;
+        hinge.add(pin);
       }
+      this.doors.add(hinge);
+      this.leaves.push({ hinge, sign });
     }
+    this.root.add(this.doors);
+  }
+
+  private buildStage() {
+    // 柜子在夜色里悬着，没有地面和台座；背后一团柔光把它托出来
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 4.2),
+      new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffd7a4, transparent: true, opacity: 0.07, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }),
+    );
+    glow.position.set(0, S.y - 0.15, -0.9);
+    glow.renderOrder = 2;
+    this.scene.add(glow);
   }
 
   private setPet(pet: Pet) {
     const [u0, v0, u1, v1] = this.world.photos.uvOf(pet);
-    const uv = this.mainPhoto.geometry.attributes.uv as THREE.BufferAttribute;
+    const uv = this.photo.geometry.attributes.uv as THREE.BufferAttribute;
     uv.setXY(0, u0, v1);
     uv.setXY(1, u1, v1);
     uv.setXY(2, u0, v0);
     uv.setXY(3, u1, v0);
     uv.needsUpdate = true;
-    const material = this.roomContext.photoMaterial;
-    const texture = this.world.photos.textureOf(pet);
-    if (material.map !== texture) {
-      material.map = texture;
-      material.needsUpdate = true;
+    // 照片可能落在别的图集页上；换成它自己那一页的贴图
+    const tex = this.world.photos.textureOf(pet);
+    const mat = this.photo.material;
+    if (mat.map !== tex) {
+      mat.map = tex;
+      mat.needsUpdate = true;
     }
-    this.roomContext.frameMaterial?.color.setHex(roomFrameColor(this.world.slots.get(pet.id)?.frame));
 
-    disposeText(this.nameText);
-    this.nameText = textMesh(pet.name, { height: 0.042, color: '#fff3df', maxWidth: 0.18 });
-    this.nameText.position.set(-0.16, 0.058, 0.137);
-    this.nameText.renderOrder = 11;
-    this.bowls.add(this.nameText);
-    this.setAlbumPhotos(pet);
+    const years = [pet.birthDate?.slice(0, 4), pet.passedDate?.slice(0, 4)].filter(Boolean).join(' – ');
+    const addr = slotToWall(pet.slot);
+    const code = addr ? `${addr.wall}${addr.no}` : '';
+    this.setLabel(pet, years, code);
+
+    // 底座金板上只刻格号
+    this.disposeText(this.plaque);
+    this.plaque = null;
+    if (!code) return;
+    this.plaque = textMesh(code, { height: 0.034, color: '#3d2a14', weight: '500', maxWidth: 0.5 });
+    this.plaque.position.set(0, PLAQUE_Y, S.d / 2 + 0.109);
+    this.plaque.renderOrder = 11;
+    this.root.add(this.plaque);
   }
 
-  /** 编辑保存后：名字、主照片、框色和相册都重新读一次 */
-  refreshPet() {
-    if (this.entry) this.setPet(this.entry.pet);
+  private disposeText(mesh: THREE.Mesh | null) {
+    if (!mesh) return;
+    mesh.removeFromParent();
+    const m = mesh.material as THREE.MeshBasicMaterial;
+    m.map?.dispose();
+    m.dispose();
+    mesh.geometry.dispose();
   }
 
-  /** 搁板小相框使用相册其他照片；真实图片未到时先画同一张占位画像 */
-  private setAlbumPhotos(pet: Pet) {
-    const shots = albumOf(pet);
-    this.roomContext.albumPhotos.forEach((material, i) => {
-      const shot = shots[i];
-      const [canvas, ctx] = makeCanvas(256, 256);
-      drawPortrait(ctx, 0, 0, 256, pet, shot?.variant ?? i + 1);
-      const apply = (texture: THREE.Texture) => {
-        material.map?.dispose();
-        material.map = texture;
-        material.needsUpdate = true;
-      };
-      apply(canvasTexture(canvas));
-      if (shot?.url) {
-        new THREE.TextureLoader().load(shot.url, (texture) => {
-          if (this.entry?.pet !== pet) {
-            texture.dispose();
-            return;
-          }
-          texture.colorSpace = THREE.SRGBColorSpace;
-          apply(texture);
-        });
-      }
-    });
+  /** 柜子上方的一面信息牌：名字、年份 · 格号、主人寄语 */
+  private setLabel(pet: Pet, years: string, code: string) {
+    this.disposeText(this.label);
+    this.label = null;
+    const W = 1024;
+    const H = 340;
+    const [canvas, ctx] = makeCanvas(W, H);
+    const msg = pet.message?.trim() ?? '';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = '#f6e8cd';
+    ctx.font = `500 76px ${FONT}`;
+    const nameY = msg ? 92 : 140;
+    ctx.fillText(pet.name, W / 2, nameY, 930);
+
+    const lineY = nameY + 30;
+    const grad = ctx.createLinearGradient(160, 0, 864, 0);
+    grad.addColorStop(0, 'rgba(201,167,106,0)');
+    grad.addColorStop(0.5, 'rgba(201,167,106,0.65)');
+    grad.addColorStop(1, 'rgba(201,167,106,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(160, lineY, 704, 2);
+
+    ctx.fillStyle = '#cdb897';
+    ctx.font = `400 30px ${FONT}`;
+    ctx.fillText([years, code].filter(Boolean).join('   ·   '), W / 2, lineY + 44, 900);
+
+    if (msg) {
+      ctx.fillStyle = '#e9d9ba';
+      ctx.font = `italic 400 34px ${FONT}`;
+      const lines = wrapLines(ctx, msg, 880, 3);
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, lineY + 100 + i * 46, 910));
+    }
+
+    const height = (LABEL_W * H) / W;
+    this.label = new THREE.Mesh(
+      new THREE.PlaneGeometry(LABEL_W, height),
+      new THREE.MeshBasicMaterial({ map: canvasTexture(canvas), transparent: true, depthWrite: false }),
+    );
+    this.label.position.set(0, S.h / 2 + 0.07 + LABEL_GAP + height / 2, 0.02);
+    this.label.renderOrder = 12;
+    this.root.add(this.label);
   }
 
   private rebuild() {
     const pet = this.entry?.pet;
     if (!pet) return;
-    this.pops.length = 0;
+    this.drops.length = 0;
     this.letters.clear();
-    this.mainFlowers.clear();
-    this.tableFlowers.clear();
-    this.toys.clear();
+    this.items.clear();
+    this.items.add(this.letters);
     for (const k of Object.keys(this.placed) as OfferKind[]) this.placed[k] = [];
 
     const gifts = store.gifts(pet);
-    const counts = store.counts(pet);
     const caps = S.caps;
+
     const flowers = gifts.flower.slice(0, caps.flower);
-    this.tableVase.visible = flowers.length > S.gifts.mainVase;
-    const addFlowers = (list: number[], target: THREE.Group, small: boolean) => {
-      list.forEach((v, j) => {
-        const angle = j * 2.4;
-        const radius = small ? 0.022 : 0.04;
+    for (let vi = 0; vi * FLOWERS_PER_VASE < flowers.length; vi++) {
+      const [vx, vz] = VASE_SPOTS[vi % VASE_SPOTS.length]!;
+      const pot = vase();
+      pot.position.set(vx, FLOOR, vz);
+      flowers.slice(vi * FLOWERS_PER_VASE, (vi + 1) * FLOWERS_PER_VASE).forEach((v, j) => {
+        const stem = flowerStem(v, 0.21 + 0.03 * (j % 4));
+        stem.rotation.z = j === 0 ? 0 : 0.17 + 0.07 * (j % 3);
         const holder = new THREE.Group();
-        const stem = flowerStem(v, (small ? 0.18 : 0.25) + 0.025 * (j % 4));
-        stem.scale.setScalar(small ? 1 : 1.15);
-        stem.rotation.z = j === 0 ? 0 : 0.16 + 0.06 * (j % 3);
         holder.add(stem);
-        holder.position.set(Math.cos(angle) * radius, small ? 0.06 : 0.08, Math.sin(angle) * radius);
-        holder.rotation.y = angle;
-        target.add(holder);
+        holder.position.y = 0.03;
+        holder.rotation.y = j * 2.4 + vi;
+        pot.add(holder);
         this.placed.flower.push(holder);
       });
+      this.items.add(pot);
+    }
+
+    const place = (kind: 'candle' | 'snack' | 'toy', make: (v: number, i: number) => THREE.Object3D) => {
+      gifts[kind].slice(0, caps[kind]).forEach((v, i) => {
+        const [x, z] = SPOTS[kind][i % SPOTS[kind].length]!;
+        const o = make(v, i);
+        o.position.set(x, FLOOR, z);
+        if (kind !== 'candle') o.rotation.y = i * 1.7 + 0.4;
+        this.items.add(o);
+        this.placed[kind].push(o);
+      });
     };
-    addFlowers(flowers.slice(0, S.gifts.mainVase), this.mainFlowers, false);
-    addFlowers(flowers.slice(S.gifts.mainVase), this.tableFlowers, true);
+    place('candle', (v) => candle(v));
+    place('snack', snack);
+    place('toy', toy);
 
-    gifts.toy.slice(0, caps.toy).forEach((v, i) => {
-      const spot = S.gifts.toySpots[i % S.gifts.toySpots.length];
-      const o = toy(v, i);
-      o.position.set(spot[0], FLOOR + spot[1] + 0.002, spot[2]);
-      o.rotation.y = i * 1.7 + 0.4;
-      o.scale.setScalar(1.15);
-      this.toys.add(o);
-      this.placed.toy.push(o);
-    });
-
-    const lit = counts.candle > 0;
-    if (this.roomContext.candleFlame) this.roomContext.candleFlame.visible = lit;
-    if (this.roomContext.candleGlow) this.roomContext.candleGlow.visible = lit;
-    if (lit && this.roomContext.candleFlame) this.placed.candle.push(this.roomContext.candleFlame);
-
-    const n = Math.min(counts.letter, caps.letter);
+    const n = Math.min(store.counts(pet).letter, caps.letter);
     for (let i = 0; i < n; i++) {
       const o = letter();
-      o.position.set((i % 2 ? 0.012 : -0.01), i * 0.0068, -(i % 3) * 0.006);
+      o.position.set(LETTER_SPOT[0] + (i % 2 ? 0.012 : -0.01), FLOOR + i * 0.0068, LETTER_SPOT[1] - (i % 3) * 0.006);
       o.rotation.y = ((i * 0.37) % 1 - 0.5) * 0.5;
       this.letters.add(o);
       this.placed.letter.push(o);
