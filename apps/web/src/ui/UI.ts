@@ -1,7 +1,7 @@
 import { albumOf, petById, PETS, SECTIONS, type Pet } from '../data/pets';
 import { petPath } from '../data/share-link';
 import { wallAddress, wallCode } from '../data/grid';
-import type { HallDto, PetDto } from '@paw/shared';
+import type { HallDto, PetDto, SparksDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
 import { tributes } from '../data/tributes';
@@ -19,6 +19,10 @@ export interface UIHooks {
   onEnter(): void;
   onTeleport(target: TeleportTarget): void;
   onLantern(text: string, pet: Pet | null): void;
+  /** 送了爱心 / 回了话之后：main 顺手刷新一下星火 */
+  onSocial?(): void;
+  /** 打开右上角菜单时：顺手刷新一下星火 */
+  onMenu?(): void;
   /** 返回切换后的静音状态 */
   onToggleSound(): boolean;
   /** 返回切换后的画质 */
@@ -160,7 +164,9 @@ export class UI {
     };
     menuBtn.addEventListener('click', () => {
       this.setFloorOpen(false);
-      setMenu($('menu-pop').classList.contains('hidden'));
+      const open = $('menu-pop').classList.contains('hidden');
+      setMenu(open);
+      if (open) this.hooks.onMenu?.();
     });
     // 楼层选择：只在有第二层时出现
     const floorBtn = $('btn-floor');
@@ -780,6 +786,7 @@ export class UI {
           hearted = state.hearted;
           hearts = state.hearts;
           drawHeart();
+          this.hooks.onSocial?.();
         },
         (error) => this.toast(error instanceof ApiError && error.code === 'heart_limit' ? STR.heartLimit : STR.socialFailed),
       );
@@ -818,6 +825,7 @@ export class UI {
           addReply(reply.text, reply.time);
           count++;
           drawToggle();
+          this.hooks.onSocial?.();
         },
         (error) => this.toast(error instanceof ApiError && error.code === 'reply_limit' ? STR.replyLimit : STR.socialFailed),
       );
@@ -1008,6 +1016,23 @@ export class UI {
     this.chooseRitePet('lantern', null);
     this.openModal('modal-lantern', 'lantern-input');
     this.renderRiteNotes();
+  }
+
+  /** 设置菜单里的星火：累计数、到下一个里程碑的进度 */
+  setSparks(sparks: SparksDto | null) {
+    const box = $('sparks');
+    if (!sparks) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    $('sparks-count').textContent = String(sparks.lifetime);
+    const reached = [...sparks.milestones].reverse().find((m) => m <= sparks.lifetime) ?? 0;
+    const target = sparks.next ?? sparks.lifetime;
+    const ratio = target > reached ? (sparks.lifetime - reached) / (target - reached) : 1;
+    $<HTMLElement>('sparks-fill').style.width = `${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%`;
+    $('sparks-next').textContent =
+      sparks.next === null ? STR.sparkMax : STR.sparkNext(sparks.next, STR.sparkUnlocks[sparks.next] ?? '');
   }
 
   /** 服务端连上以后：记下今天的河灯/孔明灯计数，弹窗打开时显示 */

@@ -282,11 +282,11 @@ export class Sky {
   }
 
   /** 访客亲手放飞的孔明灯，下面挂着写的话 */
-  launch(from: THREE.Vector3, text: string) {
+  launch(from: THREE.Vector3, text: string, tint?: number) {
     const group = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({
       map: this.lanternTex,
-      color: new THREE.Color(1.9, 1.9, 1.9),
+      color: new THREE.Color(tint ?? 0xffffff).multiplyScalar(1.9),
       fog: false,
       transparent: true,
     });

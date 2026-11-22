@@ -338,6 +338,18 @@ export const en = {
   letterLimit: 'You have left several letters here today. Come back tomorrow to write more.',
   letterFailed: 'Your letter could not be saved. Please try again.',
   socialFailed: 'That did not go through. Please try again.',
+  /** 设置菜单里的星火：终身累计，只解锁外观 */
+  sparksLabel: 'Sparks',
+  sparkNext: (at: number, name: string) => `Next at ${at} — ${name}`,
+  sparkMax: 'Every lantern shade unlocked',
+  sparkUnlocked: (at: number, name: string) => `Sparks ${at} — ${name} unlocked`,
+  sparkUnlocks: {
+    10: 'warm-white lanterns',
+    30: 'rose lanterns',
+    60: 'amber sky lanterns',
+    100: 'jade lanterns',
+    200: 'moonlight lanterns',
+  } as Record<number, string>,
   heartLimit: 'You have sent as many hearts as today allows. Come back tomorrow.',
   replyLimit: 'You have replied as many times as today allows. Come back tomorrow.',
   letterRemove: 'Remove',

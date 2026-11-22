@@ -4,6 +4,7 @@ import {
   type HallDto,
   type HeartDto,
   type LetterDto,
+  type MeDto,
   type LetterReplyDto,
   type PetDto,
   type PetTributesDto,
@@ -92,6 +93,11 @@ export const tributes = {
   /** 今天河上多少盏、本月孔明灯多少盏、自己还剩几次 */
   async hall(): Promise<HallDto> {
     return apiFetch<HallDto>('/api/hall');
+  },
+
+  /** 星火：终身累计、今天用了多少、下一个里程碑 */
+  async me(): Promise<MeDto> {
+    return apiFetch<MeDto>('/api/me');
   },
 
   /** 送 / 收回一颗爱心；返回服务器上的总数 */

@@ -140,6 +140,8 @@ export class Shrine {
   private gold: THREE.MeshPhysicalMaterial;
   private shiny: THREE.MeshPhysicalMaterial[] = [];
   private lamp: THREE.PointLight;
+  /** 柜子背后的一团暖光：每个人的心意越多，它越亮 */
+  private halo: THREE.Mesh | null = null;
 
   constructor(private world: World) {
     this.scene.background = nightGradient();
@@ -358,6 +360,7 @@ export class Shrine {
     );
     glow.position.set(0, S.y - 0.15, -0.9);
     glow.renderOrder = 2;
+    this.halo = glow;
     this.scene.add(glow);
   }
 
@@ -375,6 +378,16 @@ export class Shrine {
     if (mat.map !== tex) {
       mat.map = tex;
       mat.needsUpdate = true;
+    }
+
+    // 灯火：所有人给它的心意合计越多，柜子里的灯和背后的光越暖
+    const light = pet.light ?? 0;
+    const level = light >= 100 ? 4 : light >= 50 ? 3 : light >= 25 ? 2 : light >= 10 ? 1 : 0;
+    this.lamp.intensity = S.light * (1 + level * 0.13);
+    if (this.halo) {
+      const mat = this.halo.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.07 + level * 0.025;
+      this.halo.scale.setScalar(1 + level * 0.07);
     }
 
     const years = [pet.birthDate?.slice(0, 4), pet.passedDate?.slice(0, 4)].filter(Boolean).join(' – ');

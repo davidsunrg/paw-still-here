@@ -364,6 +364,51 @@ body.in-shrine #btn-floor {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.sparks {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  padding: 9px 11px;
+  margin-bottom: 2px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.sparks.hidden {
+  display: none;
+}
+.sparks-title {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+.sparks-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #ffd69a;
+}
+.sparks-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.sparks-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f2a955, #ffe2b8);
+  transition: width 0.4s ease;
+}
+.sparks-next {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.64);
+}
+
 /* 进来一会儿后出现一次：这里也可以放你的宠物 */
 #invite-card {
   position: absolute;

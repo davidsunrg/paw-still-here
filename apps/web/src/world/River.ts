@@ -40,6 +40,8 @@ interface Lantern {
   speed: number;
   /** 访客放的河灯：带名字，漂远后淡出并移除；平时漂着的那些则循环出现 */
   label: THREE.Sprite | null;
+  /** 星火解锁的灯罩色（0xRRGGBB）；没有就用默认的暖橙 */
+  tint?: number;
   /** 刚放下水时的下落进度 0–1 */
   drop: number;
   /** 当前的淡出程度和离水面的高度，每帧更新 */
@@ -116,15 +118,15 @@ class RiverLanterns {
     }
   }
 
-  /** 从码头放下一盏河灯；name 是写在灯上的名字，可以是空的 */
-  launch(name: string) {
+  /** 从码头放下一盏河灯；name 是写在灯上的名字，tint 是星火解锁的灯罩色 */
+  launch(name: string, tint?: number) {
     const users = this.items.filter((l) => l.label);
     if (users.length >= RV.maxUserLanterns) this.remove(users[0]);
 
     const label = nameSprite(name);
     this.scene.add(label);
 
-    this.items.push({ x: LAUNCH.x, z: LAUNCH.z, phase: Math.random() * 6.28, speed: RV.flow, label, drop: 0, fade: 1, lift: 0.45 });
+    this.items.push({ x: LAUNCH.x, z: LAUNCH.z, phase: Math.random() * 6.28, speed: RV.flow, label, tint, drop: 0, fade: 1, lift: 0.45 });
   }
 
   private remove(l: Lantern) {
@@ -169,7 +171,8 @@ class RiverLanterns {
       const flicker = 0.85 + 0.15 * Math.sin(t * 2.3 + l.phase * 3);
       this.m.makeScale(2.4, 1, 2.4).setPosition(l.x, RV.level + 0.012, z);
       this.glows.setMatrixAt(i, this.m);
-      this.glows.setColorAt(i, this.c.setRGB(1, 0.55, 0.22).multiplyScalar(0.55 * fade * flicker * (1 - lift * 2)));
+      const glow = l.tint ? this.c.setHex(l.tint) : this.c.setRGB(1, 0.55, 0.22);
+      this.glows.setColorAt(i, glow.multiplyScalar(0.55 * fade * flicker * (1 - lift * 2)));
 
       if (l.label) {
         l.label.position.set(l.x, y + 0.42, z);
@@ -185,8 +188,8 @@ class RiverLanterns {
 }
 
 export interface River {
-  /** 从码头放下一盏河灯；name 是写在灯上的名字，可以是空的 */
-  launch(name: string): void;
+  /** 从码头放下一盏河灯；name 是写在灯上的名字，tint 是星火解锁的灯罩色 */
+  launch(name: string, tint?: number): void;
 }
 
 /** 搭建河流：河床、水面、石拱桥、码头，以及河面上的河灯 */
@@ -372,7 +375,7 @@ export function buildRiver(w: World): River {
 
   const lanterns = new RiverLanterns(scene);
   w.updaters.push((dt, t) => lanterns.update(dt, t));
-  return { launch: (name) => lanterns.launch(name) };
+  return { launch: (name, tint) => lanterns.launch(name, tint) };
 }
 
 /** 从访客所在位置走到码头的路线（用于地面光点指引） */

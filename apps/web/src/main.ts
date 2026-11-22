@@ -137,10 +137,11 @@ const ui = new UI({
     // 孔明灯从平台的桌面上方升起；服务器收下之后才真的升空
     store.addLantern(pet).then(
       () => {
-        world.sky.launch(LANTERN_LAUNCH.clone(), text);
+        world.sky.launch(LANTERN_LAUNCH.clone(), text, sparkTint ?? undefined);
         audio.chime(true);
         ui.toast(STR.lanternToast);
         void refreshHall();
+        void refreshSparks();
       },
       riteError,
     );
@@ -179,7 +180,10 @@ const ui = new UI({
     world.shrine.drop(kind);
     world.refreshPet(pet);
     audio.chime(kind === 'candle');
+    void refreshSparks();
   },
+  onSocial: () => void refreshSparks(),
+  onMenu: () => void refreshSparks(),
   onRite(kind, pet) {
     // 在它的纪念角前选择为它放河灯 / 烧信：直接来到码头 / 篝火旁，宠物已经选好
     ui.closeAll();
@@ -195,6 +199,7 @@ const ui = new UI({
         audio.chime(false);
         ui.toast(STR.fireToast(pet.name));
         void refreshHall();
+        void refreshSparks();
       },
       riteError,
     );
@@ -203,10 +208,11 @@ const ui = new UI({
     store.addRite('river', pet).then(
       () => {
         // 坐在船上放的：灯从船边落到水面上；其它时候从码头放
-        if (!(inRide && world.ride.float(pet?.name ?? ''))) world.river.launch(pet?.name ?? '');
+        if (!(inRide && world.ride.float(pet?.name ?? ''))) world.river.launch(pet?.name ?? '', sparkTint ?? undefined);
         audio.chime(true);
         ui.toast(pet ? STR.riverToast(pet.name) : STR.riverToastPlain);
         void refreshHall();
+        void refreshSparks();
       },
       riteError,
     );
@@ -214,6 +220,7 @@ const ui = new UI({
   onLetter(pet, here) {
     // 写了一封信：树上多一块自己的木牌；写给某一只的，它相框下面的数字跟着变，正开着它的纪念角时信落在台面上
     world.setOwnLetters(store.ownLetters());
+    void refreshSparks();
     if (pet) world.refreshPet(pet);
     if (here) world.shrine.drop('letter');
     audio.chime(false);
@@ -821,6 +828,37 @@ function riteError(error: unknown) {
   else ui.toast(STR.riteFailed);
 }
 
+/** 星火的颜色：每个里程碑换一种灯罩色 */
+let sparkTint: number | null = null;
+let lastSparks = -1;
+
+function sparkColor(lifetime: number): number | null {
+  if (lifetime >= 200) return 0xc9d8ff;
+  if (lifetime >= 100) return 0xa8e8c8;
+  if (lifetime >= 60) return 0xffd7a0;
+  if (lifetime >= 30) return 0xffb3c1;
+  if (lifetime >= 10) return 0xfff1d6;
+  return null;
+}
+
+/** 星火：设置菜单里的进度，以及跨过里程碑时的一句提示 */
+async function refreshSparks() {
+  if (!bootstrap.apiOnline) return;
+  try {
+    const { sparks } = await tributes.me();
+    ui.setSparks(sparks);
+    if (lastSparks >= 0 && sparks.lifetime > lastSparks) {
+      const crossed = sparks.milestones.filter((m) => m > lastSparks && m <= sparks.lifetime);
+      const top = crossed.at(-1);
+      if (top !== undefined) ui.toast(STR.sparkUnlocked(top, STR.sparkUnlocks[top] ?? ''));
+    }
+    lastSparks = sparks.lifetime;
+    sparkTint = sparkColor(sparks.lifetime);
+  } catch {
+    ui.setSparks(null);
+  }
+}
+
 /** 今天的河灯、这个月的孔明灯有多少盏，自己还剩几次 */
 async function refreshHall() {
   try {
@@ -856,7 +894,10 @@ async function boot() {
   // 等第一帧（着色器编译）结束后再显示入口按钮
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
   ui.ready();
-  if (bootstrap.apiOnline) void refreshHall();
+  if (bootstrap.apiOnline) {
+    void refreshHall();
+    void refreshSparks();
+  }
 
   // 专属链接 /p/<名字>：入口按钮写它的名字，按下后直接到它那里
   const token = linkToken(location.pathname, location.search);
