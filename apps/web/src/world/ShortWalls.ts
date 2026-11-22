@@ -3,16 +3,19 @@ import { CONFIG } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
 import { bench } from './parts';
 import { PawTrail } from './PawTrail';
-import { canvasTexture, makeCanvas, plankTexture, textMesh } from './textures';
+import { TagBatch } from './Batches';
+import { Instancer } from './Kit';
+import { canvasTexture, drawPaw, makeCanvas, plankTexture, textMesh } from './textures';
 import { createGalleryContent, type Gallery, type ShellCell } from './Gallery';
 import type { World } from './World';
 
 /** 短墙模块的尺寸（米）：宽 4.8、厚 0.35、高 4.8，单面 4 列 × 4 排 = 16 幅 */
 const MOD = { w: 4.8, t: 0.35, h: 4.8, base: 0.12 };
 const COL_PITCH = 1.2;
-const ROW_Y = [1.15, 2.15, 3.05, 3.8];
-const FRAME = [0.9, 0.9, 0.65, 0.65];
-const FRAME_COLORS = [0x3a3430, 0x4a3f35, 0x2b2724];
+/** 四排一样高、一样大的格子 */
+const ROW_Y = [0.85, 1.85, 2.85, 3.85];
+const FRAME = [0.8, 0.8, 0.8, 0.8];
+const FRAME_COLOR = 0x3a3430;
 
 /** 一块区间牌：A1–48 / A49–96 / Lb1–60 */
 function rangePlate(w: World, x: number, y: number, z: number, rotY: number, label: string) {
@@ -30,7 +33,7 @@ function wallRanges(w: World, mx: number, mz: number, letter: string) {
   for (const face of [0, Math.PI]) {
     const d = MOD.t / 2 + 0.02;
     const label = face === 0 ? `${letter}1–48` : `${letter}49–96`;
-    rangePlate(w, mx + Math.sin(face) * d, 4.45, mz + Math.cos(face) * d, face, label);
+    rangePlate(w, mx + Math.sin(face) * d, 4.52, mz + Math.cos(face) * d, face, label);
   }
 }
 const WALL = 0xf0ebe2;
@@ -93,7 +96,7 @@ function buildWall(
         const size = FRAME[r]!;
         const y = ROW_Y[r]!;
         const lx = (c - (cols - 1) / 2) * COL_PITCH;
-        const color = FRAME_COLORS[(r + c) % FRAME_COLORS.length]!;
+        const color = FRAME_COLOR;
         if (meta) {
           const [ox, oz] = offset(rotY, lx, MOD.t / 2 + 0.02);
           const [lox, loz] = offset(rotY, lx, MOD.t / 2 + 0.035);
@@ -133,7 +136,7 @@ function buildLobbyA(w: World, o: FloorOrigin): ShellCell[] {
       const meta = cells[idx++]!;
       const size = FRAME[r]!;
       const y = ROW_Y[r]!;
-      const color = FRAME_COLORS[(c + r) % FRAME_COLORS.length]!;
+      const color = FRAME_COLOR;
       shell.push({
         section: meta.section,
         cell: meta.cell,
@@ -263,10 +266,79 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
   return shell;
 }
 
+/** 空格子的衬板：暖石色、一圈内框、一个很淡的爪印 */
+let cellMatTexture: THREE.CanvasTexture | null = null;
+function cellMat() {
+  if (cellMatTexture) return cellMatTexture;
+  const [c, ctx] = makeCanvas(256, 256);
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#ddcfb9');
+  g.addColorStop(1, '#ccbca5');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(120,100,78,0.22)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, 236, 236);
+  ctx.globalAlpha = 0.16;
+  drawPaw(ctx, 128, 130, 150, '#b7a184');
+  ctx.globalAlpha = 1;
+  cellMatTexture = canvasTexture(c);
+  return cellMatTexture;
+}
+
+/** 每格的框、占位衬板和格号是固定的，只建一次；有照片时照片盖在衬板上 */
+function buildCellSurface(w: World, cells: ShellCell[]) {
+  const frames = new Instancer(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }),
+    false,
+  );
+  const mats = new Instancer(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: cellMat() }),
+    false,
+  );
+  const tags = new TagBatch();
+  for (const cell of cells) {
+    const nx = Math.sin(cell.rotY);
+    const nz = Math.cos(cell.rotY);
+    const outer = cell.size + 0.08;
+    frames.add(
+      cell.photoAt.x - nx * 0.01,
+      cell.photoAt.y,
+      cell.photoAt.z - nz * 0.01,
+      outer,
+      outer,
+      1,
+      FRAME_COLOR,
+      1,
+      cell.rotY,
+    );
+    mats.add(cell.photoAt.x - nx * 0.006, cell.photoAt.y, cell.photoAt.z - nz * 0.006, cell.size, cell.size, 1, 0xffffff, 1, cell.rotY);
+    // 格号在照片右下角，和照片同高，空着的时候印在衬板上
+    const right = cell.size / 2 - 0.12;
+    tags.add(
+      String(cell.no),
+      new THREE.Vector3(
+        cell.photoAt.x + Math.cos(cell.rotY) * right + nx * 0.002,
+        cell.photoAt.y - cell.size / 2 + 0.07,
+        cell.photoAt.z - Math.sin(cell.rotY) * right + nz * 0.002,
+      ),
+      cell.rotY,
+      0.2,
+      0.1,
+    );
+  }
+  frames.build(w.scene);
+  mats.build(w.scene);
+  tags.build(w.scene);
+}
+
 /** 一层的照片墙：Lobby 左墙 A + 后方短墙大厅 B–H */
 export function buildShortGallery(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): Gallery {
   const a = buildLobbyA(w, o);
   const hall = buildHall(w, o, zone);
   const shell = [...a, ...hall];
+  buildCellSurface(w, shell);
   return createGalleryContent(w, shell);
 }
