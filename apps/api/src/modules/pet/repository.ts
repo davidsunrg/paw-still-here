@@ -39,6 +39,12 @@ export function createPetRepository(db: Db) {
       return rows.map((row) => row.slug);
     },
 
+    /** 这只宠物用过的所有名字：改回旧名时可以直接拿回来 */
+    async slugsOf(petId: string): Promise<string[]> {
+      const rows = await db.select({ slug: petSlug.slug }).from(petSlug).where(eq(petSlug.petId, petId));
+      return rows.map((row) => row.slug);
+    },
+
     /** 旧 slug 现在属于哪只宠物；删掉之后是 null */
     async slugOwner(slug: string): Promise<string | null> {
       const [row] = await db.select({ petId: petSlug.petId }).from(petSlug).where(eq(petSlug.slug, slug)).limit(1);

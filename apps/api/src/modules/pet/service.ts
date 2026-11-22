@@ -43,12 +43,12 @@ export function createPetService(
     await petRepo.setSlugs(updates);
   }
 
-  /** 改名字时换一个 slug；算出来还是原来那个就返回 null，什么也不动 */
-  async function nextSlug(current: string | null, name: string): Promise<string | null> {
+  /** 改名字时换一个 slug；改回自己用过的名字可以直接拿回来，算出来没变就返回 null */
+  async function nextSlug(id: string, current: string | null, name: string): Promise<string | null> {
     const base = petSlug(name);
     if (base === current) return null;
     const taken = new Set(await petRepo.listSlugs());
-    if (current) taken.delete(current);
+    for (const own of await petRepo.slugsOf(id)) taken.delete(own);
     const slug = freeSlug(base, taken);
     return slug === current ? null : slug;
   }
@@ -130,7 +130,7 @@ export function createPetService(
       if (uploadIds.length) await assertCompletedUploads(ownerId, uploadIds, uploadRepo);
 
       const freshSlug = input.name !== undefined && input.name !== row.name
-        ? await nextSlug(row.slug, input.name)
+        ? await nextSlug(id, row.slug, input.name)
         : null;
       const now = new Date();
       const patch = {

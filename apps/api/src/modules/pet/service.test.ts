@@ -57,6 +57,7 @@ function repositories(initial: Array<{ pet: PetRow; photos?: Array<{ id: string;
       }
     }),
     listSlugs: vi.fn(async () => [...history.keys()]),
+    slugsOf: vi.fn(async (petId: string) => [...history].filter(([, id]) => id === petId).map(([slug]) => slug)),
     slugOwner: vi.fn(async (slug: string) => history.get(slug) ?? null),
   };
   const uploads = {
@@ -97,6 +98,9 @@ describe('pet creation and updates', () => {
     const renamed = await service.update('owner', created.id, { name: 'Renamed' });
     expect(renamed.slug).toBe('renamed');
     await expect(service.get('shared')).resolves.toMatchObject({ id: created.id, slug: 'renamed' });
+    // 改回原来的名字：用过的 slug 还能拿回来
+    const back = await service.update('owner', created.id, { name: 'Shared' });
+    expect(back.slug).toBe('shared');
   });
 
   it('numbers duplicate names instead of sharing a slug', async () => {
