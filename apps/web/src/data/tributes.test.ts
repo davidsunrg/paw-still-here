@@ -32,6 +32,35 @@ describe('tributes cache', () => {
     fetchMock.mockReset();
   });
 
+  it('caches a letter, then applies a heart from the server', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, {
+      counts: { flower: 0, candle: 0, snack: 0, toy: 0, letter: 1 },
+      gifts: { flower: [], candle: [], snack: [], toy: [] },
+      letters: [{ id: 'letter-1', text: 'hi', createdAt: 1, mine: false, hearts: 1, hearted: false, replies: [] }],
+      fresh: null,
+    }));
+    await tributes.load('pet-1');
+    fetchMock.mockResolvedValueOnce(respond(200, { hearts: 2, hearted: true }));
+    await expect(tributes.heart('letter-1', true)).resolves.toEqual({ hearts: 2, hearted: true });
+    expect(tributes.find('letter-1')).toMatchObject({ hearts: 2, hearted: true });
+  });
+
+  it('appends a reply to the cached letter', async () => {
+    fetchMock.mockResolvedValueOnce(respond(201, { id: 'reply-1', text: 'thinking of you', createdAt: 5, mine: true }));
+    await expect(tributes.reply('letter-1', 'thinking of you')).resolves.toMatchObject({ text: 'thinking of you' });
+    expect(tributes.find('letter-1')?.replies.at(-1)?.text).toBe('thinking of you');
+    expect(fetchMock).toHaveBeenCalledWith('/api/letters/letter-1/replies', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ text: 'thinking of you' }),
+    }));
+  });
+
+  it('reports a letter through the server', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await tributes.report('letter-1');
+    expect(fetchMock).toHaveBeenCalledWith('/api/letters/letter-1/report', expect.objectContaining({ method: 'POST' }));
+  });
+
   it('posts a ritual without any text', async () => {
     fetchMock.mockResolvedValue(respond(201, { kind: 'river', variant: 2 }));
     await expect(tributes.rite('river', 'pet-1')).resolves.toEqual({ kind: 'river', variant: 2 });

@@ -337,6 +337,9 @@ export const en = {
   giftFailed: 'That did not reach them. Please try again.',
   letterLimit: 'You have left several letters here today. Come back tomorrow to write more.',
   letterFailed: 'Your letter could not be saved. Please try again.',
+  socialFailed: 'That did not go through. Please try again.',
+  heartLimit: 'You have sent as many hearts as today allows. Come back tomorrow.',
+  replyLimit: 'You have replied as many times as today allows. Come back tomorrow.',
   letterRemove: 'Remove',
   letterRemoved: 'Letter removed.',
   /** 主人回来时：不在的这段时间里，别人留下了多少东西 */

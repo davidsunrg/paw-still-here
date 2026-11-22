@@ -2,7 +2,9 @@ import {
   TRIBUTE_KINDS,
   TRIBUTE_VARIANTS,
   type HallDto,
+  type HeartDto,
   type LetterDto,
+  type LetterReplyDto,
   type PetDto,
   type PetTributesDto,
   type RitualDto,
@@ -92,6 +94,43 @@ export const tributes = {
     return apiFetch<HallDto>('/api/hall');
   },
 
+  /** 送 / 收回一颗爱心；返回服务器上的总数 */
+  async heart(letterId: string, on: boolean): Promise<HeartDto> {
+    const dto = await apiFetch<HeartDto>(`/api/letters/${letterId}/heart`, { method: on ? 'PUT' : 'DELETE' });
+    this.patch(letterId, { hearts: dto.hearts, hearted: dto.hearted });
+    return dto;
+  },
+
+  /** 回一句话：只有一层，服务器收下之后加到缓存里 */
+  async reply(letterId: string, text: string): Promise<LetterReplyDto> {
+    const dto = await apiFetch<LetterReplyDto>(`/api/letters/${letterId}/replies`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+    const hit = this.find(letterId);
+    if (hit) hit.replies.push(dto);
+    return dto;
+  },
+
+  /** 举报 / 屏蔽：之后不再读到这封信 */
+  async report(letterId: string): Promise<void> {
+    await apiFetch(`/api/letters/${letterId}/report`, { method: 'POST', body: '{}' });
+  },
+
+  /** 缓存里找一封信 */
+  find(letterId: string): LetterDto | null {
+    for (const e of cache.values()) {
+      const hit = e.letters.find((l) => l.id === letterId);
+      if (hit) return hit;
+    }
+    return null;
+  },
+
+  patch(letterId: string, patch: Partial<Pick<LetterDto, 'hearts' | 'hearted'>>) {
+    const hit = this.find(letterId);
+    if (hit) Object.assign(hit, patch);
+  },
+
   counts(petId: string): TributeCounts {
     return { ...entry(petId).counts };
   },
@@ -173,7 +212,7 @@ export const tributes = {
   /** 写一封信：马上排到最前面，服务器没收下就拿掉 */
   write(petId: string, text: string): { saved: Promise<void> } {
     const e = entry(petId);
-    const draft: LetterDto = { id: `draft:${Date.now()}:${Math.random()}`, text, createdAt: Date.now(), mine: true };
+    const draft: LetterDto = { id: `draft:${Date.now()}:${Math.random()}`, text, createdAt: Date.now(), mine: true, hearts: 0, hearted: false, replies: [] };
     e.counts.letter++;
     e.letters = [draft, ...e.letters];
     const saved = apiFetch<LetterDto>(`/api/pets/${petId}/letters`, { method: 'POST', body: JSON.stringify({ text }) }).then(

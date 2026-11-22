@@ -327,24 +327,34 @@ export const store = {
   ownLetters() {
     return state.guestbook.length + Object.values(state.pets).reduce((n, r) => n + r.letters.length, 0) + tributes.mine().length;
   },
-  /** 给一封信送一颗爱心，再点一次收回；返回现在是不是送着 */
-  toggleHeart(id: string) {
+  /** 给一封信送一颗爱心，再点一次收回；真实宠物的信交给服务器数 */
+  async toggleHeart(l: Letter): Promise<{ hearts: number; hearted: boolean }> {
+    if (l.remoteId) return tributes.heart(l.remoteId, !l.hearted);
     const { hearts } = state.social;
-    const i = hearts.indexOf(id);
+    const i = hearts.indexOf(l.id);
     if (i >= 0) hearts.splice(i, 1);
-    else hearts.push(id);
+    else hearts.push(l.id);
     save();
-    return i < 0;
+    const on = i < 0;
+    return { hearts: Math.max(0, l.hearts + (on ? 1 : -1)), hearted: on };
   },
-  addReply(id: string, text: string) {
-    const list = (state.social.replies[id] ??= []);
-    list.push({ text, time: Date.now() });
+  /** 回一句话；真实宠物的信存到服务器 */
+  async addReply(l: Letter, text: string): Promise<{ text: string; time: number }> {
+    if (l.remoteId) {
+      const dto = await tributes.reply(l.remoteId, text);
+      return { text: dto.text, time: dto.createdAt };
+    }
+    const list = (state.social.replies[l.id] ??= []);
+    const time = Date.now();
+    list.push({ text, time });
     if (list.length > REPLY_CAP) list.shift();
     save();
+    return { text, time };
   },
-  /** 举报一封信：没有后端，只是在这位访客这里不再显示 */
-  report(id: string) {
-    if (!state.social.hidden.includes(id)) state.social.hidden.push(id);
+  /** 举报一封信：真实的信记在服务器，之后谁都不再给你看；示例的信只藏在本机 */
+  async report(l: Letter): Promise<void> {
+    if (l.remoteId) await tributes.report(l.remoteId);
+    if (!state.social.hidden.includes(l.id)) state.social.hidden.push(l.id);
     save();
   },
   /**

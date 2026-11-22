@@ -775,9 +775,14 @@ export class UI {
       heart.setAttribute('aria-pressed', String(hearted));
     };
     heart.addEventListener('click', () => {
-      hearted = store.toggleHeart(item.id);
-      hearts += hearted ? 1 : -1;
-      drawHeart();
+      void store.toggleHeart(item).then(
+        (state) => {
+          hearted = state.hearted;
+          hearts = state.hearts;
+          drawHeart();
+        },
+        (error) => this.toast(error instanceof ApiError && error.code === 'heart_limit' ? STR.heartLimit : STR.socialFailed),
+      );
     });
     drawHeart();
 
@@ -807,11 +812,15 @@ export class UI {
       e.preventDefault();
       const text = input.value.trim();
       if (!text) return;
-      store.addReply(item.id, text);
-      addReply(text, Date.now());
       input.value = '';
-      count++;
-      drawToggle();
+      void store.addReply(item, text).then(
+        (reply) => {
+          addReply(reply.text, reply.time);
+          count++;
+          drawToggle();
+        },
+        (error) => this.toast(error instanceof ApiError && error.code === 'reply_limit' ? STR.replyLimit : STR.socialFailed),
+      );
     });
     toggle.addEventListener('click', () => {
       const open = thread.classList.toggle('hidden') === false;
@@ -846,9 +855,13 @@ export class UI {
       const report = el('button', 'report', STR.letterReport);
       report.type = 'button';
       report.addEventListener('click', () => {
-        store.report(item.id);
-        li.remove();
-        this.toast(STR.reportToast);
+        void store.report(item).then(
+          () => {
+            li.remove();
+            this.toast(STR.reportToast);
+          },
+          () => this.toast(STR.socialFailed),
+        );
       });
       acts.append(report);
     }
