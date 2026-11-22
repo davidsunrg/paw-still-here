@@ -54,9 +54,6 @@ function mapTexture(floor: number) {
       }
     }
   }
-  // 入口的 3 块
-  for (const x of [-8.2, -2.6, 7.4]) ctx.fillRect(X(x - 2.4), Y(-19.3) - 2, 4.8 * s, 4);
-
   // 外轮廓
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
@@ -70,7 +67,7 @@ function mapTexture(floor: number) {
   ctx.fillStyle = INK;
   text(STR.sectionName('A'), X(-11.8) + 18, Y(-9), 26, INK, 'left');
   text(`${STR.map.cells(SECTION_CELLS[0]!)}`, X(-11.8) + 18, Y(-9) + 28, 18, DIM, 'left');
-  text(`${STR.sectionName('B')} ${STR.map.cells(SECTION_CELLS[1]!)}`, X(0), Y(-19.3) - 16, 18, INK);
+  text(`${STR.sectionName('B')} ${STR.map.cells(SECTION_CELLS[1]!)}`, X(0), Y(-20) + 26, 18, INK);
   SECTIONS.slice(2).forEach((section, i) => {
     const z = -22 - i * 6;
     text(`${section} ${STR.map.cells(SECTION_CELLS[2 + i]!)}`, X(0), Y(z) - 10, 16, DIM);

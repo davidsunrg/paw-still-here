@@ -215,13 +215,7 @@ function buildHall(w: World, o: FloorOrigin, zone: 'hall' | 'upper'): ShellCell[
   const shell: ShellCell[] = [];
   let idx = 60;
 
-  // 入口的 3 块，正对大门
-  for (const dx of [-8.2, -2.6, 7.4]) {
-    const r = buildModule(w, cells, idx, o.x + dx, o.z - 19.3);
-    shell.push(...r.shell);
-    idx = r.next;
-  }
-  // 6 排，每排左右各 5 块
+  // 6 排，每排左右各 5 块；入口正中间是空的，直接走进来
   for (let row = 0; row < 6; row++) {
     const z = o.z - 22 - row * ROW_PITCH;
     for (const side of [-1, 1] as const) {

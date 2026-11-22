@@ -122,10 +122,9 @@ export function buildSamplePetAtSlot(slot: number): Pet {
 /** API 不可用时的示例集：数量由 CONFIG.petCount 决定，均匀铺在第一层，不要挤在入口 */
 export function buildOfflineGallery(): Pet[] {
   const count = Math.min(CONFIG.petCount, GALLERY_CAPACITY);
-  const step = Math.max(1, Math.floor(FLOOR_CAPACITY / count));
   const pets: Pet[] = [];
   for (let i = 0; i < count; i++) {
-    const slot = Math.min(FLOOR_CAPACITY - 1, i * step);
+    const slot = Math.min(FLOOR_CAPACITY - 1, Math.floor((i * FLOOR_CAPACITY) / count));
     pets[slot] = buildSamplePetAtSlot(slot);
   }
   return pets;

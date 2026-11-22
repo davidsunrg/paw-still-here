@@ -1,5 +1,5 @@
-/** 每层的位置数（A 60 + B 66 + C–H 6×321），以及最多几层；8 层约 1.64 万个位置 */
-export const FLOOR_CAPACITY = 2052 as const;
+/** 每层的位置数（A 60 + B 66 + C–H 6×309），以及最多几层；8 层约 1.58 万个位置 */
+export const FLOOR_CAPACITY = 1980 as const;
 export const MAX_FLOORS = 8 as const;
 export const GALLERY_CAPACITY = FLOOR_CAPACITY * MAX_FLOORS;
 
@@ -21,7 +21,7 @@ export const LETTER_MAX = 300;
 export const LETTERS_PER_DAY = 5;
 
 /** 每层每区格数：A 在 Lobby 左墙，B 在入口，C–H 在短墙大厅（6 区各 321 格） */
-export const SECTION_CELLS = [60, 66, 321, 321, 321, 321, 321, 321] as const;
+export const SECTION_CELLS = [60, 66, 309, 309, 309, 309, 309, 309] as const;
 export const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 export type GallerySection = (typeof SECTIONS)[number];
 

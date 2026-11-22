@@ -47,12 +47,13 @@ export function petFromDto(dto: PetDto): Pet {
 export function applyGalleryFromApi(dtos: PetDto[]): void {
   const realBySlot = new Map(dtos.map((d) => [d.slot, petFromDto(d)]));
   // 第一层均匀铺示例；第二层起默认是空相框，只有真实宠物才占格
-  const step = Math.max(1, Math.floor(FLOOR_CAPACITY / CONFIG.petCount));
+  const sampleSlots = new Set<number>();
+  for (let i = 0; i < CONFIG.petCount; i++) sampleSlots.add(Math.floor((i * FLOOR_CAPACITY) / CONFIG.petCount));
   const merged: Array<Pet | undefined> = [];
   for (let slot = 0; slot < GALLERY_CAPACITY; slot++) {
     const real = realBySlot.get(slot);
     if (real) merged[slot] = real;
-    else if (slot < FLOOR_CAPACITY && slot % step === 0) merged[slot] = buildSamplePetAtSlot(slot);
+    else if (slot < FLOOR_CAPACITY && sampleSlots.has(slot)) merged[slot] = buildSamplePetAtSlot(slot);
   }
   replacePets(merged);
   tributes.seed(dtos);
