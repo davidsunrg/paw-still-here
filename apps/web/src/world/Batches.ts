@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Pet } from '../data/pets';
-import { canvasTexture, drawPortrait, FONT, makeCanvas } from './textures';
+import { canvasTexture, drawPaw, drawPortrait, FONT, makeCanvas } from './textures';
 
 export interface PhotoEntry {
   pet: Pet;
@@ -9,8 +9,10 @@ export interface PhotoEntry {
   rotY: number;
   w: number;
   h: number;
-  /** 它在这套图集的第几页 */
+  /** 它固定落在第几页图集 */
   page: number;
+  /** 这一页几何体里的第几个四边形 */
+  quad: number;
 }
 
 /** 把一批朝向任意的矩形合并进一个几何体 */
@@ -19,8 +21,9 @@ class QuadBatch {
   private uv: number[] = [];
   private idx: number[] = [];
   private n = 0;
+  private attr?: THREE.BufferAttribute;
 
-  /** uv: [u0, vBottom, u1, vTop] */
+  /** uv: [u0, vBottom, u1, vTop]；返回四边形序号 */
   quad(center: THREE.Vector3, rotY: number, w: number, h: number, uv: [number, number, number, number]) {
     const rx = Math.cos(rotY) * (w / 2);
     const rz = -Math.sin(rotY) * (w / 2);
@@ -36,13 +39,36 @@ class QuadBatch {
     this.uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
     const b = this.n * 4;
     this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    this.n++;
+    return this.n++;
+  }
+
+  /** 换掉某一个四边形的 UV（走近加载、走远回收时用） */
+  setUv(index: number, uv: [number, number, number, number]) {
+    if (index < 0 || index >= this.n) return;
+    const [u0, v0, u1, v1] = uv;
+    const i = index * 8;
+    this.uv[i] = u0;
+    this.uv[i + 1] = v0;
+    this.uv[i + 2] = u1;
+    this.uv[i + 3] = v0;
+    this.uv[i + 4] = u1;
+    this.uv[i + 5] = v1;
+    this.uv[i + 6] = u0;
+    this.uv[i + 7] = v1;
+    if (!this.attr) return;
+    const b = index * 4;
+    this.attr.setXY(b, u0, v0);
+    this.attr.setXY(b + 1, u1, v0);
+    this.attr.setXY(b + 2, u1, v1);
+    this.attr.setXY(b + 3, u0, v1);
+    this.attr.needsUpdate = true;
   }
 
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    this.attr = new THREE.Float32BufferAttribute(this.uv, 2);
+    g.setAttribute('uv', this.attr);
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;
@@ -55,12 +81,17 @@ interface PhotoPage {
   texture: THREE.CanvasTexture;
   quads: QuadBatch;
   mesh?: THREE.Mesh;
-  firstEntry: number;
 }
 
+/** 同时保留几页图集：走近的照片放进这些格子，走远后回收给别的宠物 */
+const PHOTO_PAGES = 4;
+const PLACEHOLDER_CELL = 0;
+const STREAM_RADIUS = 24;
+const EVICT_RADIUS = 34;
+
 /**
- * 所有宠物照片共用一套分页图集：每页 10×10 格，照片墙和纪念角都引用同一格。
- * 超过一页（100 只）时自动开下一页，容量只受图片数量限制。
+ * 所有宠物照片共用几页图集。远处只显示一张暖色空白，走到附近才把它的照片/画像
+ * 画进一个格子；格子满了就回收最远的那一张。这样几千个位置也不需要几千张纹理。
  */
 export class PhotoBatch {
   static readonly CELL = 204;
@@ -71,24 +102,24 @@ export class PhotoBatch {
   readonly entries: PhotoEntry[] = [];
   readonly meshes: THREE.Mesh[] = [];
   private pages: PhotoPage[] = [];
-  private cellOf = new Map<string, { page: number; index: number }>();
-  /** 每一格现在属于哪只宠物：照片异步加载回来时，避免旧照片盖住新宠物 */
-  private owner: string[] = [];
+  private pageEntries: PhotoEntry[][] = [];
+  private cellOf = new Map<string, number>();
+  /** 每一格现在属于哪只宠物：异步照片回来时避免盖住已经换掉的格子 */
+  private cellOwner: string[][] = [];
+  private freeCells: number[][] = [];
+  private loaded = new Map<string, PhotoEntry>();
+  private entryById = new Map<string, PhotoEntry>();
+  private nextStreamAt = 0;
 
-  constructor(pets: Pet[]) {
-    pets.forEach((pet, i) => {
-      const at = PhotoBatch.location(i);
-      const page = this.ensurePage(at.page);
-      this.cellOf.set(pet.id, at);
-      this.owner[i] = pet.id;
-      const { x, y } = PhotoBatch.rect(at.index);
-      drawPortrait(page.ctx, x, y, PhotoBatch.CELL, pet);
-      if (pet.photoUrl) this.loadPhoto(at, pet.photoUrl, i, pet.id);
-    });
-  }
-
-  private static location(index: number) {
-    return { page: Math.floor(index / PhotoBatch.PER_PAGE), index: index % PhotoBatch.PER_PAGE };
+  constructor() {
+    for (let p = 0; p < PHOTO_PAGES; p++) {
+      const page = this.ensurePage(p);
+      this.drawPlaceholder(page);
+      this.pageEntries[p] = [];
+      this.cellOwner[p] = [];
+      this.freeCells[p] = [];
+      for (let c = PhotoBatch.PER_PAGE - 1; c > PLACEHOLDER_CELL; c--) this.freeCells[p]!.push(c);
+    }
   }
 
   private static rect(index: number) {
@@ -99,54 +130,29 @@ export class PhotoBatch {
   private ensurePage(pageIndex: number) {
     while (this.pages.length <= pageIndex) {
       const [canvas, ctx] = makeCanvas(PhotoBatch.SIZE, PhotoBatch.SIZE);
-      this.pages.push({ canvas, ctx, texture: canvasTexture(canvas), quads: new QuadBatch(), firstEntry: -1 });
+      this.pages.push({ canvas, ctx, texture: canvasTexture(canvas), quads: new QuadBatch() });
     }
     return this.pages[pageIndex]!;
   }
 
-  /** 真实照片加载完成后，以「裁剪填满」的方式覆盖占位画像 */
-  private loadPhoto(at: { page: number; index: number }, url: string, globalIndex: number, ownerId: string) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (this.owner[globalIndex] !== ownerId) return;
-      const page = this.pages[at.page];
-      if (!page) return;
-      const { CELL } = PhotoBatch;
-      const { x, y } = PhotoBatch.rect(at.index);
-      const s = Math.min(img.width, img.height);
-      page.ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x, y, CELL, CELL);
-      page.texture.needsUpdate = true;
-    };
-    img.src = url;
-  }
-
-  /** 换掉某一格：先画占位画像，再把新照片异步盖上去 */
-  replace(slot: number, oldId: string, pet: Pet) {
-    const at = this.cellOf.get(oldId);
-    if (!at) return;
-    const page = this.pages[at.page];
-    if (!page) return;
-    const { x, y } = PhotoBatch.rect(at.index);
-    this.cellOf.delete(oldId);
-    this.cellOf.set(pet.id, at);
-    this.owner[slot] = pet.id;
-    drawPortrait(page.ctx, x, y, PhotoBatch.CELL, pet);
+  /** 还没加载的格子显示一张暖色空白 + 小爪印 */
+  private drawPlaceholder(page: PhotoPage) {
+    const { CELL } = PhotoBatch;
+    const { x, y } = PhotoBatch.rect(PLACEHOLDER_CELL);
+    page.ctx.fillStyle = '#efe9df';
+    page.ctx.fillRect(x, y, CELL, CELL);
+    page.ctx.strokeStyle = 'rgba(150,138,118,0.22)';
+    page.ctx.lineWidth = 2;
+    page.ctx.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+    drawPaw(page.ctx, x + CELL / 2, y + CELL * 0.42, 52, 'rgba(150,138,118,0.32)');
     page.texture.needsUpdate = true;
-    const entry = this.entries.find((e) => e.pet.id === oldId);
-    if (entry) entry.pet = pet;
-    if (pet.photoUrl) this.loadPhoto(at, pet.photoUrl, slot, pet.id);
   }
 
-  /** 第一页的纹理；纪念角打开时会按宠物切到它所在的页 */
-  get map() {
-    return this.pages[0]!.texture;
-  }
-
-  /** 这只宠物所在的图集页纹理 */
-  textureOf(pet: Pet): THREE.CanvasTexture {
-    const at = this.cellOf.get(pet.id);
-    return (at ? this.pages[at.page] : this.pages[0])!.texture;
+  /** 每只宠物固定落在哪一页：按 id 打散，保证几页都用上 */
+  private pageOf(pet: Pet) {
+    let h = 0;
+    for (let i = 0; i < pet.id.length; i++) h = (h * 31 + pet.id.charCodeAt(i)) | 0;
+    return Math.abs(h) % PHOTO_PAGES;
   }
 
   private uvAt(at: { page: number; index: number }): [number, number, number, number] {
@@ -162,16 +168,151 @@ export class PhotoBatch {
     ];
   }
 
+  private setQuadUv(entry: PhotoEntry, cell: number) {
+    this.pages[entry.page]?.quads.setUv(entry.quad, this.uvAt({ page: entry.page, index: cell }));
+  }
+
+  /** 把一只宠物的画像/照片画进某一格 */
+  private drawCell(pageIndex: number, cell: number, pet: Pet) {
+    const page = this.pages[pageIndex];
+    if (!page) return;
+    const { CELL } = PhotoBatch;
+    const { x, y } = PhotoBatch.rect(cell);
+    drawPortrait(page.ctx, x, y, CELL, pet);
+    page.texture.needsUpdate = true;
+    if (pet.photoUrl) this.loadPhoto(pageIndex, cell, pet.photoUrl, pet.id);
+  }
+
+  /** 真实照片加载完成后，以「裁剪填满」的方式覆盖占位画像 */
+  private loadPhoto(pageIndex: number, cell: number, url: string, ownerId: string) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (this.cellOwner[pageIndex]?.[cell] !== ownerId) return;
+      const page = this.pages[pageIndex];
+      if (!page) return;
+      const { CELL } = PhotoBatch;
+      const { x, y } = PhotoBatch.rect(cell);
+      const s = Math.min(img.width, img.height);
+      page.ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x, y, CELL, CELL);
+      page.texture.needsUpdate = true;
+    };
+    img.src = url;
+  }
+
+  private isLoaded(entry: PhotoEntry) {
+    return (this.cellOf.get(entry.pet.id) ?? PLACEHOLDER_CELL) > PLACEHOLDER_CELL;
+  }
+
+  /** 把一只宠物放进它那一页的一个空格；没空格就回收这一页里离玩家最远的一张 */
+  private load(entry: PhotoEntry, center: THREE.Vector3) {
+    const page = entry.page;
+    let cell = this.freeCells[page]?.pop();
+    if (cell === undefined) {
+      let far: PhotoEntry | null = null;
+      let farD = -1;
+      for (const e of this.loaded.values()) {
+        if (e.page !== page) continue;
+        const d = Math.hypot(e.center.x - center.x, e.center.z - center.z);
+        if (d > farD) {
+          farD = d;
+          far = e;
+        }
+      }
+      if (!far) return false;
+      cell = this.cellOf.get(far.pet.id)!;
+      this.unload(far);
+    }
+    if (cell === undefined) return false;
+    this.cellOf.set(entry.pet.id, cell);
+    this.cellOwner[page]![cell] = entry.pet.id;
+    this.loaded.set(entry.pet.id, entry);
+    this.drawCell(page, cell, entry.pet);
+    this.setQuadUv(entry, cell);
+    return true;
+  }
+
+  private unload(entry: PhotoEntry) {
+    const cell = this.cellOf.get(entry.pet.id) ?? PLACEHOLDER_CELL;
+    if (cell <= PLACEHOLDER_CELL) return;
+    this.cellOwner[entry.page]![cell] = '';
+    this.freeCells[entry.page]!.push(cell);
+    this.cellOf.set(entry.pet.id, PLACEHOLDER_CELL);
+    this.loaded.delete(entry.pet.id);
+    this.setQuadUv(entry, PLACEHOLDER_CELL);
+  }
+
+  /** 每帧（节流）调用：加载身边的照片，回收走远的 */
+  stream(center: THREE.Vector3, now = performance.now()) {
+    if (now < this.nextStreamAt) return;
+    this.nextStreamAt = now + 220;
+    const near: Array<{ e: PhotoEntry; d: number }> = [];
+    for (const e of this.entries) {
+      const d = Math.hypot(e.center.x - center.x, e.center.z - center.z);
+      if (d <= STREAM_RADIUS) near.push({ e, d });
+      else if (d > EVICT_RADIUS && this.isLoaded(e)) this.unload(e);
+    }
+    near.sort((a, b) => a.d - b.d);
+    let budget = 24;
+    for (const { e } of near) {
+      if (budget <= 0) break;
+      if (this.isLoaded(e)) continue;
+      if (this.load(e, center)) budget--;
+    }
+  }
+
+  /** 纪念角打开前，确保这只宠物的照片已经被画进图集 */
+  ensure(pet: Pet) {
+    const entry = this.entryById.get(pet.id);
+    if (!entry || this.isLoaded(entry)) return;
+    this.load(entry, entry.center);
+  }
+
+  /** 换掉某一格：已经加载就原地重画，否则等走到附近再画 */
+  replace(slot: number, oldId: string, pet: Pet) {
+    void slot;
+    const entry = this.entryById.get(oldId);
+    if (!entry) return;
+    this.entryById.delete(oldId);
+    entry.pet = pet;
+    this.entryById.set(pet.id, entry);
+    const cell = this.cellOf.get(oldId) ?? PLACEHOLDER_CELL;
+    this.cellOf.delete(oldId);
+    if (cell > PLACEHOLDER_CELL) {
+      this.cellOwner[entry.page]![cell] = pet.id;
+      this.cellOf.set(pet.id, cell);
+      this.loaded.delete(oldId);
+      this.loaded.set(pet.id, entry);
+      this.drawCell(entry.page, cell, pet);
+    } else {
+      this.cellOf.set(pet.id, PLACEHOLDER_CELL);
+    }
+  }
+
+  /** 第一页的纹理；纪念角打开时会按宠物切到它所在的页 */
+  get map() {
+    return this.pages[0]!.texture;
+  }
+
+  /** 这只宠物所在的图集页纹理 */
+  textureOf(pet: Pet): THREE.CanvasTexture {
+    const entry = this.entryById.get(pet.id);
+    return this.pages[entry?.page ?? 0]!.texture;
+  }
+
   /** 某只宠物在图集里的范围：[u0, vBottom, u1, vTop] */
   uvOf(pet: Pet): [number, number, number, number] {
-    return this.uvAt(this.cellOf.get(pet.id) ?? { page: 0, index: 0 });
+    this.ensure(pet);
+    const entry = this.entryById.get(pet.id);
+    const page = entry?.page ?? 0;
+    const cell = this.cellOf.get(pet.id) ?? PLACEHOLDER_CELL;
+    return this.uvAt({ page, index: cell });
   }
 
   add(pet: Pet, center: THREE.Vector3, rotY: number, w: number, h: number) {
-    const at = this.cellOf.get(pet.id) ?? { page: 0, index: 0 };
-    const page = this.ensurePage(at.page);
-    if (page.firstEntry < 0) page.firstEntry = this.entries.length;
-    page.quads.quad(center, rotY, w, h, this.uvAt(at));
+    const pageIndex = this.pageOf(pet);
+    const page = this.pages[pageIndex]!;
+    const quad = page.quads.quad(center, rotY, w, h, this.uvAt({ page: pageIndex, index: PLACEHOLDER_CELL }));
     const entry: PhotoEntry = {
       pet,
       center: center.clone(),
@@ -179,15 +320,19 @@ export class PhotoBatch {
       rotY,
       w,
       h,
-      page: at.page,
+      page: pageIndex,
+      quad,
     };
     this.entries.push(entry);
+    this.pageEntries[pageIndex]!.push(entry);
+    this.entryById.set(pet.id, entry);
+    this.cellOf.set(pet.id, PLACEHOLDER_CELL);
     return entry;
   }
 
   build(parent: THREE.Object3D) {
     for (const page of this.pages) {
-      const mat = new THREE.MeshBasicMaterial({ map: page.texture, color: 0xd8d2cc });
+      const mat = new THREE.MeshBasicMaterial({ map: page.texture });
       page.mesh = new THREE.Mesh(page.quads.geometry(), mat);
       page.mesh.frustumCulled = false;
       parent.add(page.mesh);
@@ -197,9 +342,9 @@ export class PhotoBatch {
 
   /** 由射线命中的图集页和三角面序号反查是哪张照片 */
   entryOfFace(mesh: THREE.Mesh, faceIndex: number) {
-    const page = this.pages.find((p) => p.mesh === mesh);
-    if (!page || page.firstEntry < 0) return undefined;
-    return this.entries[page.firstEntry + Math.floor(faceIndex / 2)];
+    const pageIndex = this.pages.findIndex((p) => p.mesh === mesh);
+    if (pageIndex < 0) return undefined;
+    return this.pageEntries[pageIndex]?.[Math.floor(faceIndex / 2)];
   }
 
   /** 换楼层时把这一层的照片网格和纹理整个释放 */
@@ -213,8 +358,12 @@ export class PhotoBatch {
     this.pages = [];
     this.meshes.length = 0;
     this.entries.length = 0;
+    this.pageEntries = [];
     this.cellOf.clear();
-    this.owner.length = 0;
+    this.cellOwner = [];
+    this.freeCells = [];
+    this.loaded.clear();
+    this.entryById.clear();
   }
 }
 

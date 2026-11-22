@@ -332,6 +332,7 @@ export class World {
     this.moonLight.target.position.set(px, 0, pz);
     this.moonLight.position.set(px, 0, pz).addScaledVector(MOON_DIR, 80);
     this.updateLights(who);
+    this.photos?.stream(who);
     for (const u of this.updaters) u(dt, t, who);
   }
 }

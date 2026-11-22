@@ -306,7 +306,7 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
   return {
     showFloor(_floor: number, pets: Pet[]): FloorContent {
       disposeActive();
-      const photos = new PhotoBatch(pets);
+      const photos = new PhotoBatch();
       const labels = new LabelBatch();
       // 只给有照片的格子画一圈细框；空格是干净的墙面
       const frames = new Instancer(
