@@ -198,6 +198,7 @@ describe('rituals', () => {
     const hall = await service.hall('a');
     expect(hall.today.river).toBe(2);
     expect(hall.today.sky).toBe(1);
+    expect(hall.week.river).toBe(2);
     expect(hall.mine).toEqual({ river: 1, sky: 1 });
     expect(hall.limits).toEqual({ river: 3, sky: 2, fire: 1 });
     clock.at += DAY;

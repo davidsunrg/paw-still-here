@@ -71,6 +71,8 @@ export const ritualDtoSchema = z.object({
 export const hallDtoSchema = z.object({
   today: z.object({ candle: count, river: count, sky: count }),
   month: z.object({ sky: count }),
+  /** 最近 7 天（含今天）的河灯数：河面的灯潮按它来 */
+  week: z.object({ river: count }),
   mine: z.object({ river: count, sky: count }).nullable(),
   limits: z.object({ river: count, sky: count, fire: count }),
 });

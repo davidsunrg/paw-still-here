@@ -153,17 +153,20 @@ export function createTributeService(
     async hall(viewerUserId?: string | null, now = clock.now()): Promise<HallDto> {
       const day = dayOf(now);
       const monthStart = `${day.slice(0, 7)}-01`;
-      const [candle, river, sky, skyMonth, mineRiver, mineSky] = await Promise.all([
+      const weekStart = dayOf(now - 6 * 24 * 60 * 60 * 1000);
+      const [candle, river, sky, skyMonth, riverWeek, mineRiver, mineSky] = await Promise.all([
         repo.countRitualsOnDay('candle', day),
         repo.countRitualsOnDay('river', day),
         repo.countRitualsOnDay('sky', day),
         repo.countRitualsSince('sky', monthStart),
+        repo.countRitualsSince('river', weekStart),
         viewerUserId ? repo.countUserRituals(viewerUserId, 'river', day) : Promise.resolve(0),
         viewerUserId ? repo.countUserRituals(viewerUserId, 'sky', day) : Promise.resolve(0),
       ]);
       return {
         today: { candle, river, sky },
         month: { sky: skyMonth },
+        week: { river: riverWeek },
         mine: viewerUserId ? { river: mineRiver, sky: mineSky } : null,
         limits: { ...RITUAL_LIMITS },
       };
