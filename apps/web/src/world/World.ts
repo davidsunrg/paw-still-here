@@ -19,7 +19,6 @@ import { Kit } from './Kit';
 import { buildOutdoor } from './Outdoor';
 import { buildRiver, type River } from './River';
 import { MOON_DIR, Sky } from './Sky';
-import { StarMap } from './StarMap';
 import { Shrine } from './Shrine';
 import type { Tree } from './Tree';
 
@@ -86,7 +85,6 @@ export class World {
   readonly interactables: Interactable[] = [];
   readonly updaters: Updater[] = [];
   slots = new Map<string, SlotInfo>();
-  starMap!: StarMap;
   activeFloor = 1;
   /** 一层大厅的总览图 */
   floorMap?: FloorMapHandle;
@@ -147,7 +145,6 @@ export class World {
     scene.background = new THREE.Color(CONFIG.colors.fog);
     scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.011);
     this.sky = new Sky(scene);
-    this.starMap = new StarMap(scene);
 
     this.skyLight = new THREE.HemisphereLight(0x5568b8, 0x1a1626, 1.5);
     scene.add(this.skyLight);
@@ -189,7 +186,6 @@ export class World {
     this.photos = content.photos;
     this.labels = content.labels;
     this.slots = content.slots;
-    this.starMap?.update(pets, this.slots);
     this.floorMap?.setFloor(floor);
     this.upperMap?.setFloor(floor);
   }
@@ -215,7 +211,6 @@ export class World {
     this.slots.set(pet.id, info);
     replaceSlotPet(slot, pet);
     this.space.refreshSlot(local, pet);
-    this.starMap?.update(this.floorPets(), this.slots);
     return info.entry;
   }
 
@@ -239,16 +234,9 @@ export class World {
     this.river?.setTide(week);
   }
 
-  /** 这一层某只宠物的石台上有了新礼物：更新它脚下的痕迹和上面的星 */
+  /** 这一层某只宠物的石台上有了新礼物：更新它脚下的痕迹 */
   refreshPet(pet: Pet) {
     this.space.refresh(pet);
-    this.starMap?.update(this.floorPets(), this.slots);
-  }
-
-  /** 这一层现在装着的宠物（和 PETS 的切法是同一段） */
-  private floorPets(): Array<Pet | undefined> {
-    const offset = (this.activeFloor - 1) * FLOOR_CAPACITY;
-    return PETS.slice(offset, offset + FLOOR_CAPACITY);
   }
 
   /** 删掉当前层的宠物：那一格回到空相框；删了东西才返回 true */
@@ -344,8 +332,6 @@ export class World {
     this.kit.update(t);
     tickFlames(t);
     this.sky.update(dt, t, camera, pixelRatio);
-    const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
-    this.starMap?.tick(t, this.renderer.domElement.height / (2 * Math.tan(fov / 2)));
     const px = Math.round(who.x);
     const pz = Math.round(who.z);
     this.moonLight.target.position.set(px, 0, pz);
