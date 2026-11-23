@@ -5,7 +5,7 @@ import type { HallDto, PetDto, SparksDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
 import { tributes } from '../data/tributes';
-import { applyLocaleStyle, STR } from '../i18n';
+import { applyLocaleStyle, LOCALE, STR, switchLocale } from '../i18n';
 import { portraitDataURL } from '../world/textures';
 import { MemorialEditor } from './MemorialEditor';
 import { makeShareCard } from './share-card';
@@ -77,11 +77,18 @@ const PAW_SVG =
   '<ellipse cx="40" cy="26" rx="8" ry="11" transform="rotate(-6 40 26)"/><ellipse cx="60" cy="26" rx="8" ry="11" transform="rotate(6 60 26)"/>' +
   '<ellipse cx="78" cy="42" rx="8" ry="11" transform="rotate(20 78 42)"/></svg>';
 
+const timeFormat = new Intl.DateTimeFormat(STR.style.lang, {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
 function timeLabel(t: number) {
   if (!t) return '';
-  const d = new Date(t);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return timeFormat.format(new Date(t));
 }
 
 export class UI {
@@ -158,6 +165,10 @@ export class UI {
     $('btn-my-pets').addEventListener('click', () => this.openMyPets());
     const menuBtn = $('btn-menu');
     menuBtn.setAttribute('aria-label', STR.menu);
+    const langBtn = $('btn-lang');
+    langBtn.textContent = STR.languageSwitch;
+    langBtn.setAttribute('aria-label', STR.languageLabel);
+    langBtn.addEventListener('click', () => switchLocale(LOCALE === 'en' ? 'zh' : 'en'));
     const setMenu = (open: boolean) => {
       $('menu-pop').classList.toggle('hidden', !open);
       menuBtn.setAttribute('aria-expanded', String(open));
