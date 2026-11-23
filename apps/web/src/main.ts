@@ -865,7 +865,9 @@ async function refreshSparks() {
 /** 今天的河灯、这个月的孔明灯有多少盏，自己还剩几次 */
 async function refreshHall() {
   try {
-    ui.setHall(await tributes.hall());
+    const hall = await tributes.hall();
+    ui.setHall(hall);
+    world.setRiverTide(hall.week.river);
   } catch {
     ui.setHall(null);
   }

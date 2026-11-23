@@ -1062,7 +1062,7 @@ export class UI {
       return;
     }
     const left = (used: number | undefined, limit: number) => (used === undefined ? null : Math.max(0, limit - used));
-    river.textContent = STR.riverNote(hall.today.river, left(hall.mine?.river, hall.limits.river));
+    river.textContent = STR.riverNote(hall.today.river, left(hall.mine?.river, hall.limits.river), hall.week.river);
     sky.textContent = STR.lanternNote(hall.month.sky, left(hall.mine?.sky, hall.limits.sky));
   }
 

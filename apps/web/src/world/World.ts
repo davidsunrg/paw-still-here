@@ -234,6 +234,11 @@ export class World {
     for (const tree of this.trees) tree.setOwn(n);
   }
 
+  /** 最近一周的河灯数：河面的灯潮 */
+  setRiverTide(week: number) {
+    this.river?.setTide(week);
+  }
+
   /** 这一层某只宠物的石台上有了新礼物：更新它脚下的痕迹和上面的星 */
   refreshPet(pet: Pet) {
     this.space.refresh(pet);

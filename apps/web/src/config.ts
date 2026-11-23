@@ -254,6 +254,8 @@ export const CONFIG = {
     /** 河面上平时漂着的河灯数量，以及访客的河灯最多同时存在几盏 */
     presetLanterns: 36,
     maxUserLanterns: 10,
+    /** 灯潮最多再添多少盏常驻河灯（最近 7 天的河灯越多，河面越挤） */
+    tideMax: 60,
     /** 访客的河灯漂到离码头这么远时完全淡出 */
     fadeDistance: 46,
     bridge: { halfW: 1.8, len: 7.4, rise: 0.5, rail: 0.42 },

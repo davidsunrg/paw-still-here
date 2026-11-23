@@ -128,12 +128,11 @@ export const en = {
   /** 没有写给某一只的河灯 */
   riverToastPlain: 'Your lantern is on the water, glowing',
   /** 河灯 / 孔明灯弹窗上的一行：今天河上多少盏、自己还能放几盏 */
-  riverNote: (total: number, left: number | null) =>
-    left === null
-      ? `${total} lanterns are on the river today.`
-      : left > 0
-        ? `${total} lanterns are on the river today. You can release ${left} more.`
-        : `${total} lanterns are on the river today. You have released yours — come back tomorrow.`,
+  riverNote: (total: number, left: number | null, week: number) => {
+    const tide = `${total} lanterns are on the river today (${week} this week).`;
+    if (left === null) return tide;
+    return left > 0 ? `${tide} You can release ${left} more.` : `${tide} You have released yours — come back tomorrow.`;
+  },
   lanternNote: (total: number, left: number | null) =>
     left === null
       ? `${total} lanterns have gone up this month.`

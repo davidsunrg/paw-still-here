@@ -114,12 +114,11 @@ export const zh: Strings = {
   riverGo: '放下水',
   riverToast: (name: string) => `给 ${name} 的河灯已经在水上了`,
   riverToastPlain: '你的河灯已经在水上了',
-  riverNote: (total: number, left: number | null) =>
-    left === null
-      ? `今天河上已经有 ${total} 盏灯了。`
-      : left > 0
-        ? `今天河上已经有 ${total} 盏灯了，你还能放 ${left} 盏。`
-        : `今天河上已经有 ${total} 盏灯了，你今天放完了，明天再来。`,
+  riverNote: (total: number, left: number | null, week: number) => {
+    const tide = `今天河上已经有 ${total} 盏灯了（这一周 ${week} 盏）。`;
+    if (left === null) return tide;
+    return left > 0 ? `${tide}你还能放 ${left} 盏。` : `${tide}你今天放完了，明天再来。`;
+  },
   lanternNote: (total: number, left: number | null) =>
     left === null
       ? `这个月已经有 ${total} 盏孔明灯升空了。`

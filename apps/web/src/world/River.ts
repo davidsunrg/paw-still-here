@@ -61,9 +61,13 @@ class RiverLanterns {
   private p = new THREE.Vector3();
   private s = new THREE.Vector3();
   private c = new THREE.Color();
+  /** 灯潮添的常驻河灯（没有名字，跟着水流循环） */
+  private tideItems: Lantern[] = [];
+  /** 灯潮越亮，水面上的光越明显 */
+  private tideGlow = 1;
 
   constructor(private scene: THREE.Scene) {
-    const cap = RV.presetLanterns + RV.maxUserLanterns;
+    const cap = RV.presetLanterns + RV.maxUserLanterns + RV.tideMax;
 
     // 莲花灯座：两层开口朝上的花瓣
     const outer = new THREE.ConeGeometry(0.2, 0.1, 8, 1, true).rotateX(Math.PI).translate(0, 0.05, 0);
@@ -130,11 +134,41 @@ class RiverLanterns {
   }
 
   private remove(l: Lantern) {
-    this.items.splice(this.items.indexOf(l), 1);
+    const at = this.items.indexOf(l);
+    if (at >= 0) this.items.splice(at, 1);
     if (!l.label) return;
     this.scene.remove(l.label);
     l.label.material.map?.dispose();
     l.label.material.dispose();
+  }
+
+  /**
+   * 灯潮：最近 7 天大家放的河灯越多，河面上平时漂着的灯越多、光也越亮。
+   * 只加没有名字的常驻灯，访客自己的灯不受影响。
+   */
+  setTide(week: number) {
+    const want = Math.min(RV.tideMax, Math.max(0, Math.round(week * 0.4)));
+    while (this.tideItems.length > want) {
+      const item = this.tideItems.pop();
+      if (item) this.remove(item);
+    }
+    // 灯潮集中在桥和码头附近，远处照旧稀一些
+    const span = 60;
+    while (this.tideItems.length < want) {
+      const item: Lantern = {
+        x: -span + Math.random() * span * 2,
+        z: RV.z + (Math.random() * 2 - 1),
+        phase: Math.random() * 6.28,
+        speed: RV.flow * (0.8 + Math.random() * 0.4),
+        label: null,
+        drop: 1,
+        fade: 1,
+        lift: 0,
+      };
+      this.items.push(item);
+      this.tideItems.push(item);
+    }
+    this.tideGlow = 1 + Math.min(0.5, week / 200);
   }
 
   update(dt: number, t: number) {
@@ -172,7 +206,7 @@ class RiverLanterns {
       this.m.makeScale(2.4, 1, 2.4).setPosition(l.x, RV.level + 0.012, z);
       this.glows.setMatrixAt(i, this.m);
       const glow = l.tint ? this.c.setHex(l.tint) : this.c.setRGB(1, 0.55, 0.22);
-      this.glows.setColorAt(i, glow.multiplyScalar(0.55 * fade * flicker * (1 - lift * 2)));
+      this.glows.setColorAt(i, glow.multiplyScalar(0.55 * fade * flicker * (1 - lift * 2) * this.tideGlow));
 
       if (l.label) {
         l.label.position.set(l.x, y + 0.42, z);
@@ -190,6 +224,8 @@ class RiverLanterns {
 export interface River {
   /** 从码头放下一盏河灯；name 是写在灯上的名字，tint 是星火解锁的灯罩色 */
   launch(name: string, tint?: number): void;
+  /** 最近 7 天的河灯数：决定河面上常驻灯的数量和亮度 */
+  setTide(week: number): void;
 }
 
 /** 搭建河流：河床、水面、石拱桥、码头，以及河面上的河灯 */
@@ -375,7 +411,7 @@ export function buildRiver(w: World): River {
 
   const lanterns = new RiverLanterns(scene);
   w.updaters.push((dt, t) => lanterns.update(dt, t));
-  return { launch: (name, tint) => lanterns.launch(name, tint) };
+  return { launch: (name, tint) => lanterns.launch(name, tint), setTide: (week) => lanterns.setTide(week) };
 }
 
 /** 从访客所在位置走到码头的路线（用于地面光点指引） */
