@@ -61,6 +61,22 @@ describe('tributes cache', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/letters/letter-1/report', expect.objectContaining({ method: 'POST' }));
   });
 
+  it('remembers a gift for the day for sample pets too', () => {
+    const memory = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => void memory.set(key, value),
+      removeItem: (key: string) => void memory.delete(key),
+    });
+    try {
+      expect(tributes.givenToday('pet-sample-9', 'candle')).toBe(false);
+      tributes.markGiven('pet-sample-9', 'candle');
+      expect(tributes.givenToday('pet-sample-9', 'candle')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('posts a ritual without any text', async () => {
     fetchMock.mockResolvedValue(respond(201, { kind: 'river', variant: 2 }));
     await expect(tributes.rite('river', 'pet-1')).resolves.toEqual({ kind: 'river', variant: 2 });

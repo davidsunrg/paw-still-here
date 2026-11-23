@@ -707,11 +707,16 @@ export class UI {
       this.toast(STR.giftAlready[kind](pet.name));
       return;
     }
-    store.addGift(pet, kind).catch((error) => {
-      // 服务器没收下：这一件已经拿掉了，把数字和摆着的东西改回去
-      this.tributesChanged(pet);
-      this.toast(error instanceof ApiError && error.code === 'already_today' ? STR.giftAlready[kind](pet.name) : STR.giftFailed);
-    });
+    store.addGift(pet, kind).then(
+      // 服务器收下之后再画一次：礼物栏上那一样会变灰
+      () => this.renderCounts(),
+      (error) => {
+        // 服务器没收下：这一件已经拿掉了，把数字和摆着的东西改回去
+        this.tributesChanged(pet);
+        this.renderCounts();
+        this.toast(error instanceof ApiError && error.code === 'already_today' ? STR.giftAlready[kind](pet.name) : STR.giftFailed);
+      },
+    );
     this.renderCounts();
     this.hooks.onOffering(pet, kind);
     this.toast(STR.giftToast[kind](pet.name));
@@ -722,8 +727,11 @@ export class UI {
     if (!this.pet) return;
     const c = store.counts(this.pet);
     document.querySelectorAll<HTMLElement>('[data-offer]').forEach((b) => {
-      const n = c[b.dataset.offer as OfferKind];
+      const kind = b.dataset.offer as OfferKind;
+      const n = c[kind];
       b.querySelector('b')!.textContent = n ? String(n) : '';
+      // 今天已经放过的那一样变灰；信不在这里限制
+      b.classList.toggle('used', kind !== 'letter' && store.givenToday(this.pet!, kind));
     });
   }
 

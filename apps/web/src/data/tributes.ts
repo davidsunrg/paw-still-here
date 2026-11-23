@@ -160,9 +160,14 @@ export const tributes = {
     return entry(petId).letters;
   },
 
-  /** 这位访客今天是不是已经给它放过这种礼物了 */
+  /** 这位访客今天是不是已经给它放过这种礼物了（真实宠物和示例宠物共用这份记录） */
   givenToday(petId: string, kind: TributeKind) {
     return readGiven().keys.includes(`${petId}:${kind}`);
+  },
+
+  /** 记下今天已经给某只放过某种礼物；示例宠物没有服务器，靠这一份记 */
+  markGiven(petId: string, kind: TributeKind) {
+    markGiven(petId, kind);
   },
 
   /** 所有读到过的信里，这位访客自己写的 */

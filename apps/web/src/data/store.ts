@@ -254,9 +254,9 @@ export const store = {
     for (const g of state.pets[pet.id]?.gifts ?? []) out[g.kind].push(g.v % GIFT_VARIANTS[g.kind]);
     return out;
   },
-  /** 这位访客今天是不是已经给它放过这种礼物（只有真实宠物一天一次） */
+  /** 这位访客今天是不是已经给它放过这种礼物（真实宠物和示例宠物都是一天一次） */
   givenToday(pet: Pet, kind: GiftKind) {
-    return pet.isReal === true && tributes.givenToday(pet.id, kind);
+    return tributes.givenToday(pet.id, kind);
   },
   /**
    * 放一件礼物。数量马上就变；返回的 Promise 在存好之后完成。
@@ -274,6 +274,7 @@ export const store = {
     }
     record(pet.id).gifts.push({ kind, v: Math.floor(Math.random() * GIFT_VARIANTS[kind]), time: Date.now() });
     save();
+    tributes.markGiven(pet.id, kind);
     return Promise.resolve();
   },
   /** 写一封信，和 addGift 一样先记上、再等服务器 */

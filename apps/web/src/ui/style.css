@@ -853,6 +853,9 @@ body.in-ride #ride-bar {
   color: var(--warm-soft);
 }
 
+#shrine-bar button.used {
+  opacity: 0.42;
+}
 #shrine-bar {
   position: fixed;
   z-index: 31;
@@ -871,11 +874,17 @@ body.in-ride #ride-bar {
   transform: translate(-50%, 14px);
   transition: opacity 0.5s, transform 0.5s, visibility 0s 0.5s;
 }
-body.in-shrine #shrine-bar {
+body.in-shrine #shrine-bar button.used {
+  opacity: 0.42;
+}
+#shrine-bar {
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
   transition: opacity 0.5s 0.4s, transform 0.5s 0.4s;
+}
+#shrine-bar button.used {
+  opacity: 0.42;
 }
 #shrine-bar button {
   position: relative;
@@ -895,9 +904,15 @@ body.in-shrine #shrine-bar {
   font-size: 12px;
   color: var(--ink-dim);
 }
+#shrine-bar button.used {
+  opacity: 0.42;
+}
 #shrine-bar button:hover {
   background: rgba(255, 255, 255, 0.1);
   color: var(--warm-soft);
+}
+#shrine-bar button.used {
+  opacity: 0.42;
 }
 #shrine-bar svg {
   width: 26px;
@@ -907,6 +922,9 @@ body.in-shrine #shrine-bar {
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+#shrine-bar button.used {
+  opacity: 0.42;
 }
 #shrine-bar b {
   position: absolute;
@@ -1447,13 +1465,19 @@ button:disabled {
   body.in-shrine #hint {
     bottom: calc(154px + env(safe-area-inset-bottom));
   }
-  #shrine-bar {
+  #shrine-bar button.used {
+  opacity: 0.42;
+}
+#shrine-bar {
     left: 50%;
     gap: 4px;
     padding: 6px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
-  #shrine-bar button {
+  #shrine-bar button.used {
+  opacity: 0.42;
+}
+#shrine-bar button {
     width: 56px;
     height: 58px;
   }
