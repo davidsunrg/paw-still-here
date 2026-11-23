@@ -364,6 +364,21 @@ body.in-shrine #btn-floor {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.lang-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 2px;
+}
+.lang-row button {
+  text-align: center;
+  padding: 7px 8px;
+}
+.lang-row button.on {
+  color: #ffd69a;
+  background: rgba(255, 255, 255, 0.1);
+}
+
 .sparks {
   display: grid;
   grid-template-columns: 1fr auto;

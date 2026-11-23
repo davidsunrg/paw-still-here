@@ -316,8 +316,6 @@ export const en = {
   addPet: 'Add your pet',
   myPets: 'My pets',
   menu: 'Settings',
-  /** 右上角菜单：切到另一种语言（显示目标语言的名字） */
-  languageSwitch: '中文',
   languageLabel: 'Switch language',
   myPetsTitle: 'My pets',
   myPetsEmpty: 'You have not added a pet in this browser yet.',

@@ -57,7 +57,19 @@ export function switchLocale(next: Locale) {
   } catch {
     // 存不了也照样刷新一次
   }
-  window.location.reload();
+  // 把 ?lang= 去掉：这次刷新以刚选的为准，不让旧参数压过选择
+  const url = new URL(window.location.href);
+  url.searchParams.delete('lang');
+  window.location.replace(url);
+}
+
+/** 把 index.html 里的静态文案铺成当前语言；在等 API 之前就能先用上 */
+export function applyStaticText() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => {
+    const v = (STR as unknown as Record<string, unknown>)[el.dataset.t!];
+    if (typeof v === 'string') el.textContent = v;
+  });
 }
 
 /** 把这门语言的 lang、书写方向、字体、字间距交给页面；在界面初始化时调用一次 */

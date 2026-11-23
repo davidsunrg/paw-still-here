@@ -5,7 +5,7 @@ import type { HallDto, PetDto, SparksDto } from '@paw/shared';
 import { ApiError } from '../api/client';
 import { prefs, store, type Letter, type OfferKind, type RiteKind } from '../data/store';
 import { tributes } from '../data/tributes';
-import { applyLocaleStyle, LOCALE, STR, switchLocale } from '../i18n';
+import { applyLocaleStyle, applyStaticText, LOCALE, STR, switchLocale } from '../i18n';
 import { portraitDataURL } from '../world/textures';
 import { MemorialEditor } from './MemorialEditor';
 import { makeShareCard } from './share-card';
@@ -135,10 +135,7 @@ export class UI {
 
     // 静态文案
     applyLocaleStyle();
-    document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => {
-      const v = (STR as Record<string, unknown>)[el.dataset.t!];
-      if (typeof v === 'string') el.textContent = v;
-    });
+    applyStaticText();
     $<HTMLTextAreaElement>('post-input').placeholder = STR.letterPlaceholder;
     $<HTMLInputElement>('post-search').placeholder = STR.pickOptional;
     $<HTMLInputElement>('lantern-input').placeholder = STR.lanternPlaceholder;
@@ -165,10 +162,17 @@ export class UI {
     $('btn-my-pets').addEventListener('click', () => this.openMyPets());
     const menuBtn = $('btn-menu');
     menuBtn.setAttribute('aria-label', STR.menu);
-    const langBtn = $('btn-lang');
-    langBtn.textContent = STR.languageSwitch;
-    langBtn.setAttribute('aria-label', STR.languageLabel);
-    langBtn.addEventListener('click', () => switchLocale(LOCALE === 'en' ? 'zh' : 'en'));
+    const langRow = $('lang-row');
+    langRow.setAttribute('aria-label', STR.languageLabel);
+    langRow.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
+      const lang = btn.dataset.lang === 'zh' ? 'zh' : 'en';
+      const on = lang === LOCALE;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.classList.toggle('on', on);
+      btn.addEventListener('click', () => {
+        if (!on) switchLocale(lang);
+      });
+    });
     const setMenu = (open: boolean) => {
       $('menu-pop').classList.toggle('hidden', !open);
       menuBtn.setAttribute('aria-expanded', String(open));

@@ -284,7 +284,6 @@ export const zh: Strings = {
   addPet: '添加你的宠物',
   myPets: '我的宠物',
   menu: '设置',
-  languageSwitch: 'English',
   languageLabel: '切换语言',
   myPetsTitle: '我的宠物',
   myPetsEmpty: '这个浏览器里还没有添加过宠物。',

@@ -12,7 +12,7 @@ import { petFromDto } from './data/pets-api';
 import { linkToken, petPath } from './data/share-link';
 import { prefs, store } from './data/store';
 import { tributes } from './data/tributes';
-import { STR } from './i18n';
+import { applyLocaleStyle, applyStaticText, STR } from './i18n';
 import { AudioSystem } from './systems/AudioSystem';
 import { Guide } from './systems/Guide';
 import { Interaction } from './systems/Interaction';
@@ -33,6 +33,10 @@ import { UPPER, UPPER_ROOM, UPPER_SPAWN } from './world/Upper';
 import { LANTERN_LAUNCH, LANTERN_SPOT } from './world/LanternTerrace';
 import { DOCK_SPOT, routeToDock } from './world/River';
 import { World } from './world/World';
+
+// 先把加载页和静态界面铺成当前语言，再去连 API，慢的时候也不会先闪一眼英文
+applyLocaleStyle();
+applyStaticText();
 
 const bootstrap = await prepareApp();
 
