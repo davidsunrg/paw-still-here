@@ -37,8 +37,8 @@ pnpm --filter @paw/api db:migrate:local
 
 | 放哪里 | 谁读 | 放什么 |
 | --- | --- | --- |
-| `apps/api/.dev.vars` | `wrangler dev` / Worker | **密钥**：`BETTER_AUTH_SECRET`、R2 API 密钥等（模板见 `.dev.vars.example`） |
-| `apps/api/wrangler.jsonc` → `vars` | 本地与生产 Worker | **非密**、Worker 要读的公开配置，如 `BETTER_AUTH_URL`、`PUBLIC_ASSETS_URL` |
+| `apps/api/.dev.vars` | `wrangler dev` / Worker | **密钥**：`BETTER_AUTH_SECRET`、R2 API 密钥等；本地再把 `BETTER_AUTH_URL` 覆盖成 `http://localhost:8787`（模板见 `.dev.vars.example`） |
+| `apps/api/wrangler.jsonc` → `vars` | 生产 Worker | **非密**、Worker 要读的公开配置，如线上的 `BETTER_AUTH_URL`、`PUBLIC_ASSETS_URL` |
 | `apps/api/wrangler.jsonc` → `d1_databases` / `r2_buckets` | Worker 绑定 | D1、R2 **资源绑定**，不是 `.env` 字符串 |
 | `apps/web/.env` | Vite | 仅 **`VITE_` 开头**、需要进浏览器或 dev server 的变量（模板见 `.env.example`；默认可不建） |
 | 生产 | `wrangler secret put` / Dashboard | 与 `.dev.vars` 同类密钥，**不进 git** |
@@ -46,6 +46,22 @@ pnpm --filter @paw/api db:migrate:local
 简易判断：**绝不能进浏览器** → API 的 `.dev.vars` / `wrangler secret`；**前端 JS 要读到** → `apps/web/.env` 且 `VITE_`；**公开且 Worker 用** → `wrangler.jsonc` 的 `vars`。
 
 本地最小配置：只复制并填写 `apps/api/.dev.vars`（至少 `BETTER_AUTH_SECRET`）。前端的 `/api` 由 `apps/web/vite.config.ts` 代理到 `8787`，不依赖 `.env`。
+
+## 部署
+
+前端（Vite 构建出的静态文件）和 API 由**同一个 Cloudflare Worker** 提供，线上域名 `pawstillhere.deskpet.ai`（见 `apps/api/wrangler.jsonc` 的 `routes`；首次 deploy 会自动建 DNS 记录）。
+
+```bash
+pnpm --filter @paw/web build
+cd apps/api
+pnpm exec wrangler d1 migrations apply paw --remote
+pnpm exec wrangler deploy
+```
+
+- `assets.directory` 指向前端的 `../web/dist`；`not_found_handling: "single-page-application"` + `run_worker_first: ["/api/*"]` 让 `/p/...` 回落到 SPA，`/api/*` 交给 Hono。不要在前端 `public/` 里放 `_redirects`，Workers 静态资源会把 `/* /index.html 200` 判成死循环。
+- 首次部署要设的 secret：`BETTER_AUTH_SECRET`（`openssl rand -base64 32`）、`CLOUDFLARE_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET_NAME`；用 `wrangler secret put NAME`。
+- 页面里的 canonical / OG 仍是 `pawstillhere.com`（`i18n` 的 `meta.url`）；换正式域名时改那里再重新构建。
+- 本地 `wrangler dev` 会读 `.dev.vars`，`BETTER_AUTH_URL` 必须是 `http://localhost:8787`，否则匿名会话的 cookie/来源会对不上。
 
 ## 操作
 

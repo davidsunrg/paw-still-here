@@ -1,10 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "paw-still-here-api",
+  "name": "paw-still-here",
   "main": "src/index.ts",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  /** 前端构建产物和 API 由同一个 Worker 提供：/api/* 走 Hono，其它路径回落到 SPA */
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    /** 只有 /api/* 先交给 Worker；其它路径直接由静态资源和 SPA 回落处理 */
+    "run_worker_first": ["/api/*"]
+  },
+  /** 正式域名；第一次 deploy 时会自动建 DNS 记录 */
+  "routes": [{ "pattern": "pawstillhere.deskpet.ai", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -27,7 +37,8 @@
     }
   ],
   "vars": {
-    "BETTER_AUTH_URL": "http://localhost:8787",
+    /** 线上用正式域名；本地 wrangler dev 由 .dev.vars 覆盖回 localhost:8787 */
+    "BETTER_AUTH_URL": "https://pawstillhere.deskpet.ai",
     "PUBLIC_ASSETS_URL": "https://pub-2723f81c48814ceebac2839639b5b997.r2.dev"
   }
 }
