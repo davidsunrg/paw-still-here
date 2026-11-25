@@ -46,11 +46,11 @@ export function petFromDto(dto: PetDto): Pet {
   };
 }
 
-export function applyGalleryFromApi(dtos: PetDto[]): void {
+export function applyGalleryFromApi(dtos: PetDto[], sampleCount = CONFIG.samplePets ? CONFIG.petCount : 0): void {
   const realBySlot = new Map(dtos.map((d) => [d.slot, petFromDto(d)]));
-  // 第一层从 0 号格开始按顺序铺示例；后面的格子空着，只有真实宠物才占格
+  // 要示例的时候从 0 号格开始按顺序铺；真实宠物盖在它自己的格子上
   const sampleSlots = new Set<number>();
-  for (let i = 0; i < Math.min(CONFIG.petCount, FLOOR_CAPACITY); i++) sampleSlots.add(i);
+  for (let i = 0; i < Math.min(sampleCount, FLOOR_CAPACITY); i++) sampleSlots.add(i);
   const merged: Array<Pet | undefined> = [];
   for (let slot = 0; slot < GALLERY_CAPACITY; slot++) {
     const real = realBySlot.get(slot);
@@ -62,5 +62,5 @@ export function applyGalleryFromApi(dtos: PetDto[]): void {
 }
 
 export function applyOfflineGallery(): void {
-  replacePets(buildOfflineGallery());
+  replacePets(CONFIG.samplePets ? buildOfflineGallery() : []);
 }

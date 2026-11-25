@@ -325,7 +325,9 @@ export const store = {
     }
     own.sort((a, b) => b.time - a.time);
     if (!pet) STR.sample.guestbook.forEach((text, i) => preset.push(letter(`sg:${i}`, { text, time: 0 }, false)));
+    // 程序生成的示例信只属于示例宠物；真实的纪念页不挂假信
     for (const p of pet ? [pet] : petById.values()) {
+      if (p.isReal) continue;
       presetLetters(p).forEach((m, i) => preset.push(letter(`sp:${p.id}:${i}`, { ...m, petId: p.id }, false)));
     }
     const hidden = hiddenIds;

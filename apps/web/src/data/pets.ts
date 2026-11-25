@@ -126,15 +126,15 @@ export function buildSamplePetAtSlot(slot: number): Pet {
   };
 }
 
-/** API 不可用时的示例集：数量由 CONFIG.petCount 决定，从第一层 0 号格开始按顺序铺，后面空着 */
-export function buildOfflineGallery(): Pet[] {
-  const count = Math.min(CONFIG.petCount, FLOOR_CAPACITY);
+/** 示例集：从第一层 0 号格开始按顺序铺；默认数量由 CONFIG.petCount 决定 */
+export function buildOfflineGallery(count = CONFIG.petCount): Pet[] {
+  const total = Math.min(count, FLOOR_CAPACITY);
   const pets: Pet[] = [];
-  for (let i = 0; i < count; i++) pets[i] = buildSamplePetAtSlot(i);
+  for (let i = 0; i < total; i++) pets[i] = buildSamplePetAtSlot(i);
   return pets;
 }
 
-export const PETS: Pet[] = buildOfflineGallery();
+export const PETS: Pet[] = CONFIG.samplePets ? buildOfflineGallery() : [];
 
 export const petById = new Map<string, Pet>();
 /** /p/ 后面的 slug → 宠物，用来解析分享链接 */

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FLOOR_CAPACITY, type PetDto } from '@paw/shared';
-import { CONFIG } from '../config';
 import { applyGalleryFromApi } from './pets-api';
-import { PETS, replacePets } from './pets';
+import { buildOfflineGallery, PETS, replacePets } from './pets';
 
-const original = [...PETS];
+// 线上默认不铺示例宠物；这里留一小份用于 afterEach 还原
+const original = buildOfflineGallery(5);
 afterEach(() => replacePets(original));
 
 function dto(slot: number): PetDto {
@@ -32,10 +32,10 @@ function dto(slot: number): PetDto {
 }
 
 describe('gallery merge', () => {
-  it('replaces only the real slot and keeps deterministic sample IDs elsewhere', () => {
+  it('replaces only the real slot and keeps sample IDs elsewhere when samples are asked for', () => {
     const real = dto(2);
-    applyGalleryFromApi([real]);
-    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount);
+    applyGalleryFromApi([real], 5);
+    expect(PETS.filter(Boolean)).toHaveLength(5);
     expect(PETS[2]?.id).toBe(real.id);
     expect(PETS[0]?.id).toBe('pet-sample-1');
     expect(PETS[2]?.canManage).toBe(true);
@@ -47,19 +47,27 @@ describe('gallery merge', () => {
 
   it('restores the same sample pet when a real memorial is deleted', () => {
     const real = dto(0);
-    applyGalleryFromApi([real]);
+    applyGalleryFromApi([real], 5);
     expect(PETS[0]?.id).toBe(real.id);
-    applyGalleryFromApi([]);
+    applyGalleryFromApi([], 5);
     expect(PETS[0]?.id).toBe('pet-sample-1');
     expect(PETS[0]?.name).toBe(original[0]?.name);
   });
 
-  it('fills samples from the first slot in order and leaves the rest empty', () => {
-    applyGalleryFromApi([]);
-    expect(PETS.filter(Boolean)).toHaveLength(CONFIG.petCount);
+  it('shows only real pets by default', () => {
+    const real = dto(2);
+    applyGalleryFromApi([real]);
+    expect(PETS.filter(Boolean)).toHaveLength(1);
+    expect(PETS[2]?.id).toBe(real.id);
+    expect(PETS[0]).toBeUndefined();
+  });
+
+  it('fills samples from the first slot in order when a count is given', () => {
+    applyGalleryFromApi([], 5);
+    expect(PETS.filter(Boolean)).toHaveLength(5);
     expect(PETS[0]?.id).toBe('pet-sample-1');
     expect(PETS[1]?.id).toBe('pet-sample-2');
-    expect(PETS[CONFIG.petCount]).toBeUndefined();
+    expect(PETS[5]).toBeUndefined();
     expect(PETS[FLOOR_CAPACITY]).toBeUndefined();
   });
 });

@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GALLERY_CAPACITY, placementToSlot, slotToPlacement } from '@paw/shared';
-import { PETS, petById, replacePets, replaceSlotPet } from './pets';
+import { buildOfflineGallery, PETS, petById, replacePets, replaceSlotPet } from './pets';
 
-const original = [...PETS];
-
-afterEach(() => replacePets(original));
+// 线上默认不铺示例宠物；这几个测试要示例格子，所以自己铺三只
+beforeEach(() => replacePets(buildOfflineGallery(3)));
+afterEach(() => replacePets([]));
 
 describe('replaceSlotPet', () => {
   it('swaps one slot and keeps petById in sync', () => {
