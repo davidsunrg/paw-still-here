@@ -287,9 +287,6 @@ export const zh: Strings = {
   languageLabel: '切换语言',
   myPetsTitle: '我的宠物',
   myPetsEmpty: '这个浏览器里还没有添加过宠物。',
-  floorButton: (floor: number) => `第 ${floor} 层`,
-  floorsTitle: '楼层',
-  floorOpen: (floor: number) => `第 ${floor} 层已开放`,
   inviteText: '这里的每个相框里都有人爱着。也有你的位置。',
   inviteClose: '先不用',
 

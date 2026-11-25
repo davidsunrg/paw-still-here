@@ -127,7 +127,8 @@ export class World {
       ['hall', () => buildHall(this)],
       ['gallery', () => (this.gallery = buildShortGallery(this, { x: 0, z: 0 }, 'hall'))],
       ['upper', () => {
-        this.upperGallery = buildUpper(this);
+        // 楼层先只开一层：楼上那处空间不搭，省内存和加载时间
+        if (CONFIG.openFloors > 1) this.upperGallery = buildUpper(this);
         this.showFloor(1);
       }],
       ['shrine', () => (this.shrine = new Shrine(this))],

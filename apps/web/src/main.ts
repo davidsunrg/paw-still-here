@@ -91,7 +91,6 @@ const ui = new UI({
         if (entry) interaction?.refreshTargets();
       }
       if (entry) {
-        syncFloorUi();
         if (mode === 'edit') {
           if (world.shrine.isOpen) {
             world.shrine.refreshPet();
@@ -108,15 +107,10 @@ const ui = new UI({
     }
     // 新宠物落在另一层：先更新数据，再在淡入淡出里换层
     replaceSlotPet(dto.slot, pet);
-    syncFloorUi();
     visitSlot(dto.slot, () => ui.openShare(pet, true));
   },
   onMemorialDeleted: (slot) => {
     if (world.removePetAtSlot(slot)) interaction?.refreshTargets();
-    syncFloorUi();
-  },
-  onFloor(floor) {
-    switchFloor(floor);
   },
   onEnter() {
     entered = true;
@@ -410,17 +404,6 @@ function transition(mid: () => void) {
 }
 
 // ---------- 楼层：共享 3D 空间，只换内容层 ----------
-/** 已经有真实宠物的最高楼层；至少包含默认开放的层和当前层 */
-function maxFloor() {
-  let max = Math.max(CONFIG.openFloors, world.activeFloor);
-  for (const pet of PETS) if (pet?.isReal && pet.floor > max) max = pet.floor;
-  return max;
-}
-
-function syncFloorUi() {
-  ui.setFloors(maxFloor(), world.activeFloor);
-}
-
 /** 回到一层（底部导航去室外的入口、坐船回来时用）：楼上那处空间先收起来 */
 function leaveUpper() {
   if (world.activeFloor === 1) return;
@@ -428,7 +411,6 @@ function leaveUpper() {
   player.room = null;
   player.resetNavigation();
   interaction?.refreshTargets();
-  syncFloorUi();
 }
 
 /** 一层和楼上建在两个地方：换空间时把人挪过去；同一处空间里换楼层只换内容 */
@@ -447,28 +429,13 @@ function moveToSpace(floor: number, from: number) {
   player.resetNavigation();
 }
 
-/** 在淡入淡出里换一层内容；一层和楼上各是一处空间，换空间时也把人挪过去 */
-function switchFloor(floor: number) {
-  if (floor === world.activeFloor || pending || ui.detailOpen) return;
-  transition(() => {
-    if (inCinema) exitCinema();
-    if (inRide) exitRide();
-    const from = world.activeFloor;
-    world.showFloor(floor);
-    moveToSpace(floor, from);
-    interaction?.refreshTargets();
-    syncFloorUi();
-    marker.hide();
-    guide.clear();
-    clearHover();
-  });
-}
-
 /** 按全局 slot 去看某只宠物：必要时先换层，再走到它的相框前 */
 function visitSlot(slot: number, then?: () => void) {
   const pet = PETS[slot];
   if (!pet) return;
   const floor = pet.floor;
+  // 没开放的楼层不自动带人上去
+  if (floor > CONFIG.openFloors) return;
   transition(() => {
     if (inCinema) exitCinema();
     if (inRide) exitRide();
@@ -477,7 +444,6 @@ function visitSlot(slot: number, then?: () => void) {
       world.showFloor(floor);
       moveToSpace(floor, from);
       interaction?.refreshTargets();
-      syncFloorUi();
     }
     const entry = world.entryOfSlot(slot);
     if (!entry) return;
@@ -938,7 +904,6 @@ async function boot() {
       ui.toast(STR.linkMissing);
     }
   }
-  syncFloorUi();
   exposeDev();
 }
 

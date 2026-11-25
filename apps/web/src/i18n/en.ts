@@ -320,9 +320,6 @@ export const en = {
   myPetsTitle: 'My pets',
   myPetsEmpty: 'You have not added a pet in this browser yet.',
   /** 顶部楼层入口 */
-  floorButton: (floor: number) => `Floor ${floor}`,
-  floorsTitle: 'Floors',
-  floorOpen: (floor: number) => `Floor ${floor} is open`,
   /** 还没有自己的宠物时出现一次的小卡片 */
   inviteText: 'Every frame here holds someone loved. There is room for yours.',
   inviteClose: 'Not now',
