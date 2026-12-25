@@ -22,8 +22,8 @@ const MEMORIAL = {
     mobile: { width: 0.88, fill: [0.96, 0.6] as [number, number] },
   },
   /** 画灯的亮度（心意最少时）；每支蜡烛给架面添多少烛光 */
-  light: 22,
-  candleLight: 0.09,
+  light: 10,
+  candleLight: 0.02,
   /** 架上每类礼物最多摆几件 */
   caps: { flower: 14, candle: 6, snack: 4, toy: 4, letter: 5 },
 };

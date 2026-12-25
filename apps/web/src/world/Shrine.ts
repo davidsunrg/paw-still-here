@@ -74,7 +74,7 @@ function oakTexture() {
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 70; i++) {
     const y = rand() * 64;
-    ctx.strokeStyle = `rgba(90,58,30,${0.05 + rand() * 0.13})`;
+    ctx.strokeStyle = `rgba(90,58,30,${0.03 + rand() * 0.08})`;
     ctx.lineWidth = 0.6 + rand() * 1.6;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -119,21 +119,23 @@ export class Shrine {
     pmrem.dispose();
 
     // 一间暗下来的屋子：很弱的暖色底光，其余的亮度都来自画灯和烛火
-    this.scene.add(new THREE.HemisphereLight(0xffe6c8, 0x4a3626, 0.5));
+    this.scene.add(new THREE.HemisphereLight(0xffe6c8, 0x4a3626, 0.27));
 
-    this.lamp = new THREE.SpotLight(LAMP_COOL, S.light, 7, 0.52, 1, 1.6);
-    this.lamp.position.set(0, S.y + 1.55, 1.55);
-    this.lamp.target.position.set(0, S.y - 0.08, 0);
+    this.lamp = new THREE.SpotLight(LAMP_COOL, S.light, 8, 0.41, 1, 2);
+    // 灯位偏正面：架子落在墙上的影子只有托架那么长，不会拖成一大片
+    this.lamp.position.set(0, S.y + 0.95, 2.4);
+    this.lamp.target.position.set(0, S.y - 0.05, 0);
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.setScalar(1024);
     this.lamp.shadow.bias = -0.0004;
     this.lamp.shadow.normalBias = 0.006;
-    this.lamp.shadow.camera.near = 0.6;
+    this.lamp.shadow.intensity = 0.7;
+    this.lamp.shadow.camera.near = 0.8;
     this.lamp.shadow.camera.far = 5;
     this.scene.add(this.lamp, this.lamp.target);
 
     this.candleLight = new THREE.PointLight(0xffb45a, 0, 1.8, 2);
-    this.candleLight.position.set(0, S.y + SHELF_TOP + 0.2, 0.26);
+    this.candleLight.position.set(0, S.y + SHELF_TOP + 0.3, 0.36);
     this.scene.add(this.candleLight);
 
     // 墙铺得比任何画幅都大，边缘永远在画面之外；它不算「点到了东西」，点空墙等于点外面
@@ -148,8 +150,8 @@ export class Shrine {
     this.scene.add(wall);
 
     this.pool = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 3.6),
-      new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffcf96, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.PlaneGeometry(3.6, 3.4),
+      new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffcf96, transparent: true, opacity: 0.06, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     this.pool.position.set(0, S.y + PHOTO_Y * 0.6, 0.002);
     this.pool.renderOrder = 1;
@@ -252,7 +254,7 @@ export class Shrine {
   /** 金框 + 象牙卡纸 + 照片，框顶上一盏黄铜画灯 */
   private buildFrame() {
     const P = S.photo;
-    const gold = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 0.65, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
+    const gold = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 0.65, roughness: 0.5, envMapIntensity: 0.5 });
     const bar = P.size * 0.065;
     const edge = (P.size - bar) / 2;
     this.box(gold, 0, PHOTO_Y, 0.018, P.size, P.size, 0.036);
@@ -278,7 +280,7 @@ export class Shrine {
     shade.rotation.z = Math.PI / 2;
     shade.position.set(0, LAMP_Y, reach);
     this.root.add(shade);
-    const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6c4).multiplyScalar(1.35) });
+    const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6c4).multiplyScalar(1.1) });
     this.box(strip, 0, LAMP_Y - 0.021, reach - 0.004, P.size * 0.46, 0.006, 0.018, false);
     return photo;
   }
@@ -318,7 +320,7 @@ export class Shrine {
     const level = light >= 100 ? 4 : light >= 50 ? 3 : light >= 25 ? 2 : light >= 10 ? 1 : 0;
     this.lamp.intensity = S.light * (1 + level * 0.13);
     this.lamp.color.lerpColors(LAMP_COOL, LAMP_WARM, level / 4);
-    this.pool.material.opacity = 0.05 + level * 0.025;
+    this.pool.material.opacity = 0.06 + level * 0.025;
     this.pool.scale.setScalar(1 + level * 0.07);
   }
 
