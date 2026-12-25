@@ -180,8 +180,8 @@ export const zh: Strings = {
   sectionName: (section: Section) => `${section} 区`,
   sectionPlaque: (section: Section, cells: number) => `${section} 区 · 1–${cells}`,
   grid: {
-    hall: (floor: number, wall: string, no: number) => `第 ${floor} 层 · ${wall} 墙 · 第 ${no} 格`,
-    code: (floor: number, wall: string, no: number) => `F${floor}-${wall}${no}`,
+    hall: (_floor: number, no: number) => `照片墙 · 第 ${no} 格`,
+    code: (floor: number, no: number) => `F${floor}-${no}`,
   },
   lobby: {
     wallLetters: '信',
@@ -191,8 +191,8 @@ export const zh: Strings = {
     title: '1 层 · 大厅',
     floorTitle: (floor: number) => `第 ${floor} 层 · 大厅`,
     upperTitle: (floor: number) => `第 ${floor} 层 · 展廊`,
-    hall: '大厅 · 短墙',
-    key: 'A–T = 墙 · 每面墙 1–96',
+    hall: '照片墙',
+    key: '照片 1–96 挂在正对大门的那面墙上',
     tree: '纪念树',
     reception: '前台',
     elevator: '电梯',

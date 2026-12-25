@@ -9,14 +9,14 @@ const BOARD = { w: 2.4, h: 1.92, y: 1.95 };
 const INK = '#e9d3a2';
 const DIM = 'rgba(233,211,162,0.5)';
 
-/** 本层总览：方形 Lobby 在下，短墙大厅在上；换楼层时只换贴图 */
+/** 本层总览：四方的大厅，正对入口的那面墙是照片墙；换楼层时只换贴图 */
 function mapTexture(floor: number) {
   const W = 1000;
   const H = 800;
   const [c, ctx] = makeCanvas(W, H);
-  const s = 9;
+  const s = 24;
   const X = (x: number) => 500 + x * s;
-  const Y = (z: number) => 720 + z * s;
+  const Y = (z: number) => 690 + z * s;
 
   ctx.fillStyle = '#2b2622';
   ctx.fillRect(0, 0, W, H);
@@ -35,42 +35,39 @@ function mapTexture(floor: number) {
   text(STR.map.floorTitle(floor), W / 2, 52, 42);
   text(STR.map.key, W / 2, 104, 22, DIM);
 
-  // 地面：Lobby + 大厅
+  const hw = CONFIG.hall.w / 2;
+  const d = CONFIG.hall.d;
+  // 地面和四面墙
   ctx.fillStyle = '#3a332b';
-  ctx.fillRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.fillRect(X(-39), Y(-58), 78 * s, 40 * s);
-  // 中央过道
-  ctx.fillStyle = '#4a4135';
-  ctx.fillRect(X(-3.4), Y(-58), 6.8 * s, 40 * s);
-
-  // 短墙：5 排 × 4 面，每面一个字母；一排从西到东是 A B C D
-  ctx.fillStyle = '#8a7f6d';
-  for (let row = 0; row < 5; row++) {
-    const z = -26 - row * 6;
-    for (const side of [-1, 1]) {
-      for (const g of [0, 1]) {
-        const base = side * (10.6 + g * 17.9);
-        ctx.fillRect(X(base - 7.2), Y(z) - 2, 14.4 * s, 4);
-        const inRow = side === -1 ? (g === 1 ? 0 : 1) : (g === 0 ? 2 : 3);
-        text(String.fromCharCode(65 + row * 4 + inRow), X(base), Y(z) - 15, 22, INK);
-      }
-    }
-  }
-  // 外轮廓
+  ctx.fillRect(X(-hw), Y(-d), hw * 2 * s, d * s);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
-  ctx.strokeRect(X(-12), Y(-18), 24 * s, 18 * s);
-  ctx.strokeRect(X(-39), Y(-58), 78 * s, 40 * s);
-  // Lobby 和大厅之间敞开
+  ctx.strokeRect(X(-hw), Y(-d), hw * 2 * s, d * s);
+  // 大门
   ctx.fillStyle = '#2b2622';
-  ctx.fillRect(X(-12) + 3, Y(-18) - 2, 24 * s - 6, 4);
+  ctx.fillRect(X(-CONFIG.hall.doorHalf), Y(0) - 3, CONFIG.hall.doorHalf * 2 * s, 6);
 
-  text('Lobby', X(0), Y(-9) - 34, 24, INK);
+  // 照片墙：正对入口的那一面
+  ctx.fillStyle = '#ffb45a';
+  ctx.fillRect(X(-hw + 0.6), Y(-d) + 5, (hw * 2 - 1.2) * s, 8);
+  text(STR.map.hall, X(0), Y(-d) + 40, 26, '#ffb45a');
+  text(STR.map.cells(96), X(0), Y(-d) + 72, 20, DIM);
 
-  // 入口和你在这里
-  text(STR.map.entrance, W / 2, Y(0) + 36, 24);
-  const hx = X(-1.9);
-  const hy = Y(-9) + 34;
+  // 纪念树
+  ctx.strokeStyle = DIM;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(X(0), Y(-d / 2), 1.6 * s, 0, Math.PI * 2);
+  ctx.stroke();
+  text(STR.map.tree, X(0), Y(-d / 2), 20, DIM);
+  // 右墙的两个门
+  text(STR.map.cinema, X(hw) - 12, Y(CONFIG.cinema.door.z), 20, DIM, 'right');
+  text(STR.map.cave, X(hw) - 12, Y(CONFIG.cave.door.z), 20, DIM, 'right');
+
+  // 入口和你在这里（图板挂在左墙靠入口的一段）
+  text(STR.map.entrance, X(0), Y(0) + 32, 24);
+  const hx = X(-hw) + 16;
+  const hy = Y(-4);
   ctx.fillStyle = '#ffb45a';
   ctx.beginPath();
   ctx.arc(hx, hy, 6, 0, Math.PI * 2);

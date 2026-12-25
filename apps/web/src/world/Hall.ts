@@ -11,7 +11,7 @@ import { buildTree } from './Tree';
 import { plankTexture, textMesh } from './textures';
 import type { World } from './World';
 
-/** 一层大厅（Lobby）：正中是纪念树，左墙和正面墙是照片墙（见 Gallery.ts），门墙两侧是接待台和电梯，右墙是影厅和河的入口（见 Cinema.ts、Cave.ts）。二层及以上是另一处空间，见 Upper.ts */
+/** 一层大厅：四方的一间。正中是纪念树，正对大门的后墙是照片墙（见 PhotoWall.ts），左墙是留言墙，门墙两侧是接待台和电梯，右墙是影厅和河的入口（见 Cinema.ts、Cave.ts）。二层及以上是另一处空间，见 Upper.ts */
 export function buildHall(w: World) {
   const { kit, scene } = w;
   const C = CONFIG.colors;

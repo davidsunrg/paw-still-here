@@ -187,10 +187,12 @@ export function buildOutdoor(w: World) {
     const x = R(-95, 95);
     const z = R(-104, 80);
     const nearPath = z > -1 && z < 62 && Math.abs(x - pathX(Math.min(Math.max(z, 0), CONFIG.path.startZ))) < 8.5;
-    const inBuilding = z < 3 && z > -59 && Math.abs(x) < 40;
+    // 大厅四周留一圈空，树冠别探进墙里
+    const inBuilding = z < 3 && z > -22 && Math.abs(x) < 15;
     if (nearPath || inBuilding || inRiver(z, 3.2)) continue;
-    // 大厅后面那一片以前不种树；现在补上的树用另一串随机数，别处的树林保持原样
-    if (z < 3 && z > -68 && Math.abs(x) < (z > -30 ? 15 : 25)) tree(x, z, 0.9 + grove() * 1.0, grove() < 0.6 ? 0 : 1, grove);
+    // 大厅后面那一片（以前是一间更大的展厅）以前不种树；现在补上的树用另一串随机数，别处的树林保持原样
+    const behind = z < 3 && z > -59 && Math.abs(x) < 40;
+    if (behind || (z < 3 && z > -68 && Math.abs(x) < (z > -30 ? 15 : 25))) tree(x, z, 0.9 + grove() * 1.0, grove() < 0.6 ? 0 : 1, grove);
     else tree(x, z, R(0.9, 1.9), rnd() < 0.6 ? 0 : 1);
   }
   for (let k = 0; k < 16; k++) {

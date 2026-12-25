@@ -12,7 +12,7 @@ import { buildLanternTerrace } from './LanternTerrace';
 import { type Gallery } from './Gallery';
 import { tickFlames } from './gifts';
 import { buildHall } from './Hall';
-import { buildShortGallery } from './ShortWalls';
+import { buildPhotoWall } from './PhotoWall';
 import { buildUpper } from './Upper';
 import type { FloorMapHandle } from './FloorMap';
 import { Kit } from './Kit';
@@ -125,7 +125,7 @@ export class World {
       ['fire', () => (this.bonfire = buildBonfire(this))],
       ['lantern', () => buildLanternTerrace(this)],
       ['hall', () => buildHall(this)],
-      ['gallery', () => (this.gallery = buildShortGallery(this, { x: 0, z: 0 }, 'hall'))],
+      ['gallery', () => (this.gallery = buildPhotoWall(this, { x: 0, z: 0 }))],
       ['upper', () => {
         // 楼层先只开一层：楼上那处空间不搭，省内存和加载时间
         if (CONFIG.openFloors > 1) this.upperGallery = buildUpper(this);

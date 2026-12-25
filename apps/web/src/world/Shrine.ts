@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CONFIG } from '../config';
-import { slotToWall } from '../data/grid';
+import { wallNo } from '../data/grid';
 import type { Pet } from '../data/pets';
 import { store, type OfferKind } from '../data/store';
 import type { PhotoEntry } from './Batches';
@@ -391,8 +391,7 @@ export class Shrine {
     }
 
     const years = [pet.birthDate?.slice(0, 4), pet.passedDate?.slice(0, 4)].filter(Boolean).join(' – ');
-    const addr = slotToWall(pet.slot);
-    const code = addr ? `${addr.wall}${addr.no}` : '';
+    const code = wallNo(pet);
     this.setLabel(pet, years, code);
 
     // 底座金板上刻名字，像照片墙下压在相框下面的那一块

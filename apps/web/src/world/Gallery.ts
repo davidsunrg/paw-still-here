@@ -4,7 +4,7 @@ import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
 import { store } from '../data/store';
 import { STR } from '../i18n';
 import { LabelBatch, PhotoBatch, PlateBatch } from './Batches';
-import { slotToWall } from '../data/grid';
+import { wallNo } from '../data/grid';
 import { Instancer } from './Kit';
 import { TRACE } from './gifts';
 import { plankTexture, textMesh } from './textures';
@@ -175,9 +175,9 @@ export interface ShellCell {
   /** 石台台面，用来放花和蜡烛 */
   ledge: THREE.Vector3;
   frame: number;
-  /** 这一格照片的边长（大厅 0.5m，短墙 0.9 / 0.65m） */
+  /** 这一格照片的边长 */
   size: number;
-  /** 照片角上的格号：一面墙 1–96，Lobby 左墙 1–60 */
+  /** 照片墙上的格号：1–96 */
   no: number;
 }
 
@@ -385,8 +385,7 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
         frames.add(px - nx * 0.014, py, pz - nz * 0.014, 1, 1, 1, FRAME_WOOD, 1, shell.rotY);
         mats.add(px - nx * 0.008, py, pz - nz * 0.008, 0.76, 0.76, 1, MAT_CREAM, 1, shell.rotY);
         // 框下的小铭牌：名字 + 年份 · 格号
-        const addr = slotToWall(pet.slot);
-        const code = addr ? `${addr.wall}${addr.no}` : '';
+        const code = wallNo(pet);
         const years = [pet.birthDate, pet.passedDate]
           .filter((d): d is string => !!d)
           .map((d) => d.slice(0, 4));

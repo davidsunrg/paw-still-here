@@ -4,7 +4,10 @@
  */
 export const CONFIG = {
   player: {
-    spawnZ: 50,
+    /** 进来时站的地方：大厅门口的小路上，正对大门 */
+    spawnZ: 5,
+    /** 「大门」传送点：小路的起点 */
+    gateZ: 50,
     /** 小人的身高 */
     height: 1.6,
     radius: 0.35,
@@ -57,7 +60,7 @@ export const CONFIG = {
   wallT: 0.4,
   wallH: 5,
 
-  /** 大厅：x ∈ [-w/2, w/2]，z ∈ [0, -d]。backDoor 是后墙正中通往展区的石门（展区还没开，门关着） */
+  /** 大厅：x ∈ [-w/2, w/2]，z ∈ [0, -d]，四面都是墙；正对大门的后墙是照片墙 */
   hall: { w: 24, d: 18, doorHalf: 2.0, doorSpring: 2.4, backDoorHalf: 1.6, backDoorSpring: 2.2, sofaX: 5.2, receptionX: 6.7, elevatorX: -7, mapX: -4.65, stringZ: [-2, -13.2, -4.8, -16] },
 
   /**

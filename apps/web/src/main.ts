@@ -124,7 +124,7 @@ const ui = new UI({
     guide.clear();
     travel(() => {
       leaveUpper();
-      if (target === 'gate') player.teleport(pathX(CONFIG.player.spawnZ), CONFIG.player.spawnZ, 0);
+      if (target === 'gate') player.teleport(pathX(CONFIG.player.gateZ), CONFIG.player.gateZ, 0);
       else if (target === 'river') toDock();
       else if (target === 'fire') toFire();
       else if (target === 'lantern') toLantern();

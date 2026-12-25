@@ -6,26 +6,26 @@ import { buildFloorMap } from './FloorMap';
 import { buildDoorPlants, buildElevator, buildHallSofas, buildReception, buildStringLights } from './hallDressing';
 import { buildLobbyWall } from './LobbyWall';
 import { wallStrip } from './parts';
-import { buildShortGallery } from './ShortWalls';
+import { buildPhotoWall } from './PhotoWall';
 import { buildTree } from './Tree';
 import { plankTexture, textMesh } from './textures';
 import type { World } from './World';
 
 /**
  * 二层及以上：和一层同一个布局，但建在主场景之外很远的地方。
- * 方形 Lobby（正门那面是实墙，右墙也没有影厅和河）+ 敞开的短墙大厅。
+ * 方形大厅（正门那面是实墙，右墙也没有影厅和河），后墙是照片墙。
  */
 export const UPPER = { x: 0, z: -320 };
 
-/** 小人在楼上能走动的范围（Lobby + 短墙大厅） */
+/** 小人在楼上能走动的范围 */
 export const UPPER_ROOM = {
-  minX: UPPER.x - 40,
-  maxX: UPPER.x + 40,
-  minZ: UPPER.z - 59,
+  minX: UPPER.x - CONFIG.hall.w / 2,
+  maxX: UPPER.x + CONFIG.hall.w / 2,
+  minZ: UPPER.z - CONFIG.hall.d,
   maxZ: UPPER.z - CONFIG.wallT / 2,
 };
 
-/** 从一层上来时站在哪：Lobby 里，面向大厅 */
+/** 从一层上来时站在哪：面向照片墙 */
 export const UPPER_SPAWN = { x: UPPER.x, z: UPPER.z - 3.2, yaw: 0 };
 
 export function buildUpper(w: World): Gallery {
@@ -49,7 +49,7 @@ export function buildUpper(w: World): Gallery {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // ---------- 墙：前面一整面，左右两面；后面完全敞开接大厅 ----------
+  // ---------- 墙：前面一整面，左右两面；后墙由照片墙砌 ----------
   kit.box(UPPER.x, H / 2, UPPER.z, CONFIG.hall.w + T, H, T, C.wall);
   w.collide(UPPER.x, UPPER.z, CONFIG.hall.w + T, T, true);
   for (const s of [-1, 1]) {
@@ -84,6 +84,6 @@ export function buildUpper(w: World): Gallery {
   w.upperMap = buildFloorMap(w, origin, 'west');
   buildDoorPlants(w, origin);
 
-  // ---------- Lobby 左墙 A + 后方短墙大厅 B–H ----------
-  return buildShortGallery(w, origin, 'upper');
+  // ---------- 后墙：照片墙 ----------
+  return buildPhotoWall(w, origin);
 }

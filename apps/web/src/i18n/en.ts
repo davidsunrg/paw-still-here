@@ -206,10 +206,10 @@ export const en = {
   sectionName: (section: Section) => `Section ${section}`,
   /** 每个区两端的铭牌 */
   sectionPlaque: (section: Section, cells: number) => `Section ${section} · 1–${cells}`,
-  /** 墙面地址：一面墙一个字母，格子一个号 */
+  /** 照片墙上的地址：只有一面墙，一格一个号 */
   grid: {
-    hall: (floor: number, wall: string, no: number) => `Floor ${floor} · Wall ${wall} · No. ${no}`,
-    code: (floor: number, wall: string, no: number) => `F${floor}-${wall}${no}`,
+    hall: (_floor: number, no: number) => `Photo wall · No. ${no}`,
+    code: (floor: number, no: number) => `F${floor}-${no}`,
   },
   /** 大厅左墙：留言墙；和树上的信共用 Letters */
   lobby: {
@@ -221,8 +221,8 @@ export const en = {
     title: 'Floor 1 · Lobby',
     floorTitle: (floor: number) => `Floor ${floor} · Lobby`,
     upperTitle: (floor: number) => `Floor ${floor} · Gallery`,
-    hall: 'Hall · short walls',
-    key: 'A–T = walls · each wall 1–96',
+    hall: 'Photo wall',
+    key: 'Photos 1–96 hang on the wall facing the door',
     tree: 'Tree',
     reception: 'Front desk',
     elevator: 'Elevator',

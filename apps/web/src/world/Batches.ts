@@ -369,7 +369,7 @@ export class PhotoBatch {
 
 /**
  * 照片下面的一块小铭牌：名字 + 年份 · 格号。
- * 256×64 一格，2048² 正好 1024 个，一层 1920 格用两页。
+ * 256×64 一格，2048² 正好 1024 个，一层 96 格一页就够。
  */
 export class PlateBatch {
   private static readonly CW = 256;

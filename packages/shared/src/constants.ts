@@ -1,5 +1,5 @@
-/** 每层 20 面短墙 × 96 格 = 1920，以及最多几层；8 层 15360 个位置 */
-export const FLOOR_CAPACITY = 1920 as const;
+/** 每层一面照片墙：24 列 × 4 排 = 96 格，以及最多几层；8 层 768 个位置（现在只开一层） */
+export const FLOOR_CAPACITY = 96 as const;
 export const MAX_FLOORS = 8 as const;
 export const GALLERY_CAPACITY = FLOOR_CAPACITY * MAX_FLOORS;
 
@@ -32,8 +32,8 @@ export const REPLY_MAX = 120;
 export const REPLIES_PER_DAY = 3;
 export const HEARTS_PER_DAY = 10;
 
-/** 数据里仍按 A–H 分段存 section / cell，访客看到的是墙号和格号；8 段各 240 格 */
-export const SECTION_CELLS = [240, 240, 240, 240, 240, 240, 240, 240] as const;
+/** 数据里仍按 A–H 分段存 section / cell，访客看到的只是格号；8 段各 12 格 */
+export const SECTION_CELLS = [12, 12, 12, 12, 12, 12, 12, 12] as const;
 export const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 export type GallerySection = (typeof SECTIONS)[number];
 

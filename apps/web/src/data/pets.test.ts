@@ -30,18 +30,18 @@ describe('replaceSlotPet', () => {
 
 describe('floor slots', () => {
   it('maps every floor boundary in both directions', () => {
-    expect(GALLERY_CAPACITY).toBe(15360);
+    expect(GALLERY_CAPACITY).toBe(768);
     expect(slotToPlacement(0)).toEqual({ floor: 1, section: 'A', cell: 1 });
-    expect(slotToPlacement(239)).toEqual({ floor: 1, section: 'A', cell: 240 });
-    expect(slotToPlacement(240)).toEqual({ floor: 1, section: 'B', cell: 1 });
-    expect(slotToPlacement(479)).toEqual({ floor: 1, section: 'B', cell: 240 });
-    expect(slotToPlacement(480)).toEqual({ floor: 1, section: 'C', cell: 1 });
-    expect(slotToPlacement(1919)).toEqual({ floor: 1, section: 'H', cell: 240 });
-    expect(slotToPlacement(1920)).toEqual({ floor: 2, section: 'A', cell: 1 });
+    expect(slotToPlacement(11)).toEqual({ floor: 1, section: 'A', cell: 12 });
+    expect(slotToPlacement(12)).toEqual({ floor: 1, section: 'B', cell: 1 });
+    expect(slotToPlacement(23)).toEqual({ floor: 1, section: 'B', cell: 12 });
+    expect(slotToPlacement(24)).toEqual({ floor: 1, section: 'C', cell: 1 });
+    expect(slotToPlacement(95)).toEqual({ floor: 1, section: 'H', cell: 12 });
+    expect(slotToPlacement(96)).toEqual({ floor: 2, section: 'A', cell: 1 });
     expect(placementToSlot(1, 'A', 1)).toBe(0);
-    expect(placementToSlot(2, 'A', 1)).toBe(1920);
-    expect(placementToSlot(2, 'C', 1)).toBe(2400);
-    expect(placementToSlot(8, 'H', 240)).toBe(15359);
+    expect(placementToSlot(2, 'A', 1)).toBe(96);
+    expect(placementToSlot(2, 'C', 1)).toBe(120);
+    expect(placementToSlot(8, 'H', 12)).toBe(767);
     expect(placementToSlot(9, 'A', 1)).toBeNull();
   });
 });
