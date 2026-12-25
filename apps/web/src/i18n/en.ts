@@ -154,8 +154,8 @@ export const en = {
     toy: (name: string) => `You brought ${name} a toy`,
     letter: (name: string) => `Your letter is now beside ${name}`,
   },
-  shrineHint: 'Drag to look around · Esc to go back',
-  shrineHintTouch: 'Drag to look around · Tap outside to go back',
+  shrineHint: 'Esc to go back',
+  shrineHintTouch: 'Tap outside to go back',
   shrineLeave: 'Back',
   /** 相册 */
   albumLabel: 'Photos',
