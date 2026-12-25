@@ -319,26 +319,48 @@ function updateDiscovery() {
 
 // ---------- 单宠物视角 ----------
 let selfShow = 1;
-/** 镜头站在小屋门口：按背墙需要的取景距离计算，再换算成离房间中心多远 */
-function shrineDistance() {
-  const { d, frame } = CONFIG.cabinet;
+/**
+ * 全屏纪念页的取景：构图（画灯、相框、木架）放进画面里留给它的那一块，文字和按钮占其余的地方。
+ * 横屏是标题以下、礼物栏以上；竖屏是返回按钮以下的上半屏。返回镜头离墙多远、构图中心比画面中心低多少像素。
+ */
+function shrineFraming() {
+  const { shelf, frame } = CONFIG.memorial;
   const t = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const aspect = window.innerWidth / window.innerHeight;
-  const portrait = aspect < 0.75;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const portrait = W / H <= 0.75;
+  const top = portrait ? frame.mobile.top : frame.inset[0];
+  const bottom = portrait ? H * frame.mobile.split : H - frame.inset[1];
   const fill = portrait ? frame.mobile.fill : frame.fill;
-  // 竖屏只保证柜身和大部分柜门在画面里
+  // 竖屏只保证构图宽度的一部分在画面里
   const w = portrait ? frame.w * frame.mobile.width : frame.w;
-  const byHeight = frame.h / fill[1] / t;
-  const byWidth = w / fill[0] / (t * aspect);
-  return Math.max(byHeight, byWidth) + d / 2;
+  // 这一块太矮（很扁的窗口）时也至少留画面高度的 minFill，构图不会缩成一小点
+  const room = Math.max(bottom - top, H * frame.minFill);
+  // 画面整个高度对应墙前多少米
+  const span = Math.max((frame.h / (room * fill[1])) * H, (w / (W * fill[0])) * H);
+  // 按架子前沿算，离镜头最近的东西也在取景里
+  return { dist: span / t + shelf.d, shift: (top + bottom) / 2 - H / 2 };
 }
+
+/** 镜头正对墙，构图挪到留给它的那一块的正中：整幅画面平移，不改视角 */
+function frameShrine(refocus = false) {
+  const { dist, shift } = shrineFraming();
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  camera.setViewOffset(W, H, 0, -shift, W, H);
+  const { center, normal } = world.shrine;
+  if (refocus) player.refocus(center, normal, dist, freeTurn);
+  else player.focusOn(center, normal, dist);
+}
+/** 纪念页是独立的场景，左右那一点视差不受大厅的墙限制 */
+const freeTurn = () => true;
 
 /** 画面暗着的时候：布置成这只宠物的角落，镜头直接切到它正前方，小人和其他访客藏起来 */
 function showPet(entry: PhotoEntry) {
   ui.openDetail(entry.pet);
   world.shrine.open(entry);
   renderPass.scene = world.shrine.scene;
-  player.refocus(world.shrine.center, world.shrine.normal, shrineDistance(), (x, z) => world.shrine.inside(x, z));
+  frameShrine(true);
   player.snapFocus();
   selfShow = 0;
   if (crowd) {
@@ -355,6 +377,7 @@ function leavePet() {
   player.release();
   player.snapFocus();
   world.shrine.close();
+  camera.clearViewOffset();
   renderPass.scene = scene;
   selfShow = 1;
   if (crowd) {
@@ -740,9 +763,8 @@ function resize() {
   composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  // 窗口变化后重新计算镜头距离，保证纪念角仍然完整可见
-  const entry = world.shrine?.entry;
-  if (entry && player.focused) player.focusOn(world.shrine.center, world.shrine.normal, shrineDistance());
+  // 窗口变化后重新取景，保证纪念页的构图仍然完整、仍然在留给它的那一块里
+  if (world.shrine?.isOpen && player.focused) frameShrine();
 }
 window.addEventListener('resize', resize);
 

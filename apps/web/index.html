@@ -211,13 +211,12 @@
     <div id="tooltip"></div>
     <div id="toast"></div>
 
-    <!-- 单宠物视角：顶部的资料，左上角的返回，下方的礼物栏，右侧的相册 -->
+    <!-- 单宠物视角：相框上方居中的标题（竖屏时在下半屏），左上角的返回，下方的礼物栏，右侧的相册 -->
     <div id="shrine-shade"></div>
     <button id="btn-leave"><i aria-hidden="true">‹</i><span data-t="shrineLeave"></span></button>
-    <aside id="detail">
+    <header id="detail">
       <h2 id="detail-name"></h2>
-      <p class="meta" id="detail-meta"></p>
-      <p class="meta" id="detail-address"></p>
+      <p class="years" id="detail-years"></p>
       <blockquote id="detail-message"></blockquote>
       <!-- 去放河灯、去烧信、读信：入口先收起来，不展示 -->
       <div class="rites" id="detail-rites" hidden>
@@ -225,7 +224,7 @@
         <button id="btn-rite-fire" data-t="riteFire"></button>
         <button id="btn-rite-letters" data-t="riteLetters"></button>
       </div>
-    </aside>
+    </header>
     <!-- 纪念角左上角、返回按钮旁：分享对所有人可见，编辑只给创建者 -->
     <div class="memorial-manage" id="detail-manage">
       <button type="button" class="secondary hidden" id="memorial-share" data-t="share"></button>

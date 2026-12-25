@@ -618,20 +618,24 @@ body.touch #joystick {
 }
 
 /* ---------- 单宠物视角 ---------- */
-/* 资料不占一块面板：几行字浮在画面顶部正中，不挡点击 */
+/*
+ * 标题区：名字、年份、寄语，浮在相框上方的墙面上居中，不挡点击。
+ * 它和礼物栏占的高度与 config.ts 里 memorial.frame 的 inset / mobile 是一对，改一边要改另一边。
+ */
 #detail {
   position: fixed;
-  /* 压在常驻界面（z 10）下面，暗色渐变不盖住右上角的按钮 */
+  /* 压在常驻界面（z 10）下面 */
   z-index: 9;
-  top: calc(58px + env(safe-area-inset-top));
+  top: calc(54px + env(safe-area-inset-top));
   left: 50%;
-  width: min(560px, calc(100vw - 32px));
+  width: min(620px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   text-align: center;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.6);
+  /* 墙是亮的暖色灰泥：深棕色的字，底下一圈很淡的亮边，落在画灯的光斑里外都读得清 */
+  text-shadow: 0 0 10px rgba(255, 244, 226, 0.55), 0 1px 0 rgba(255, 244, 226, 0.35);
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -643,6 +647,9 @@ body.touch #joystick {
   visibility: visible;
   transform: translate(-50%, 0);
   transition: opacity 0.5s 0.35s, transform 0.5s 0.35s;
+}
+#detail [hidden] {
+  display: none;
 }
 .close {
   position: absolute;
@@ -658,20 +665,20 @@ body.touch #joystick {
 #detail h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 26px;
+  font-weight: 500;
+  font-size: 28px;
   line-height: 1.2;
   letter-spacing: calc(0.16em * var(--tracking));
   padding-left: calc(0.16em * var(--tracking));
-  color: var(--warm-soft);
+  color: #46301f;
+  overflow-wrap: anywhere;
 }
-#detail .meta {
+#detail .years {
   margin: 0;
-  color: var(--ink-dim);
+  color: #65513f;
   font-size: 13px;
-}
-/* 地址在相框下面的名牌上已经有格号，这里不重复 */
-#detail-address {
-  display: none;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
 }
 #detail blockquote {
   margin: 4px 0 0;
@@ -679,7 +686,7 @@ body.touch #joystick {
   font-style: italic;
   font-size: 15px;
   line-height: 1.5;
-  color: var(--ink);
+  color: #574436;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -691,17 +698,11 @@ body.touch #joystick {
 #detail blockquote::after {
   content: '\201D';
 }
-/* 客厅只保留返回、相册和礼物栏，不再用年份与寄语覆盖生活场景 */
-body.in-shrine #detail {
-  display: none;
-  text-shadow: 0 1px 8px rgba(255, 250, 238, 0.8);
-}
-body.in-shrine #detail h2 {
-  color: #5a4638;
-}
-body.in-shrine #detail .meta,
-body.in-shrine #detail blockquote {
-  color: #695c50;
+/* 横屏时标题就在提示条平常出现的位置：提示条挪到最顶上那一行，不盖住名字 */
+@media (min-aspect-ratio: 3/4) {
+  body.in-shrine #toast {
+    top: calc(12px + env(safe-area-inset-top));
+  }
 }
 /* 小屋本身明亮通透，只用很轻的边缘暗角把视线收到中间 */
 #shrine-shade {
@@ -1377,9 +1378,6 @@ button:disabled {
   #detail h2 {
     font-size: 21px;
   }
-  #detail .meta {
-    font-size: 12px;
-  }
   #detail blockquote {
     font-size: 13px;
   }
@@ -1462,5 +1460,34 @@ button:disabled {
   }
   .bottom-bar .group button {
     padding: 6px 5px;
+  }
+}
+
+/* 竖屏（和 main.ts 取景用的是同一个分界，宽高比不超过 3:4）：相框和木架在上半屏，标题和寄语挪到下半屏，相册横着排在礼物栏上面 */
+@media (max-aspect-ratio: 3/4) {
+  #detail {
+    top: calc(50% + 18px);
+    gap: 6px;
+  }
+  #detail blockquote {
+    margin-top: 6px;
+    -webkit-line-clamp: 4;
+  }
+  #album {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(112px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 32px);
+    max-height: none;
+    flex-direction: row;
+    overflow: auto hidden;
+    transform: translate(-50%, 14px);
+  }
+  body.has-album #album {
+    transform: translate(-50%, 0);
+  }
+  body.in-shrine #hint {
+    bottom: calc(174px + env(safe-area-inset-bottom));
   }
 }

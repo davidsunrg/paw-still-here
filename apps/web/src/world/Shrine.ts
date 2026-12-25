@@ -180,11 +180,6 @@ export class Shrine {
     this.lamp.castShadow = on;
   }
 
-  /** 镜头正对墙，只在很小的角度里左右偏（幅度由 CONFIG.camera.focusTurn 定），这里不再另设边界 */
-  inside(_x: number, z: number) {
-    return z > this.center.z;
-  }
-
   open(entry: PhotoEntry) {
     this.entry = entry;
     this.root.visible = true;

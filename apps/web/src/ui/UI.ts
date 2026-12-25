@@ -464,11 +464,12 @@ export class UI {
     this.closeModals();
     this.pet = pet;
     $('detail-name').textContent = pet.name;
-    const dates = `${pet.birthDate ?? '?'} — ${pet.passedDate ?? '?'}`;
-    $('detail-meta').textContent = [STR.species[pet.species], pet.breed, dates].filter(Boolean).join(' · ');
-    $('detail-address').textContent = wallAddress(pet);
-    $('detail-address').title = wallCode(pet);
-    $('detail-message').textContent = pet.message ?? '';
+    const years = [pet.birthDate, pet.passedDate].map((d) => d?.slice(0, 4)).filter(Boolean).join(' – ');
+    $('detail-years').textContent = years;
+    $('detail-years').hidden = !years;
+    const message = pet.message?.trim() ?? '';
+    $('detail-message').textContent = message;
+    $('detail-message').hidden = !message;
     $('memorial-share').classList.toggle('hidden', !pet.isReal);
     $('memorial-edit').classList.toggle('hidden', !(pet.canManage && this.hooks.memorialApiEnabled));
     this.hideInvite();

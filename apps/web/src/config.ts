@@ -12,14 +12,20 @@ const MEMORIAL = {
   /** 墙面铺多大（要比任何画幅都大） */
   wall: { w: 40, h: 24 },
   /**
-   * 取景：w / h 是整个构图（画灯、相框、木架和托架）的宽高，fill 是它占画面宽 / 高的比例；
-   * 窄屏只保证构图宽度的 mobile.width 在画面里，按 mobile.fill 取比例
+   * 取景：w / h 是整个构图（画灯、相框、木架和托架）的宽高。
+   * 横屏：画面顶上 inset[0] 像素留给标题（名字、年份、寄语），底下 inset[1] 像素留给礼物栏，
+   * 构图放在中间这一块的正中，fill 是它最多占这一块宽 / 高的比例。
+   * 竖屏（宽高比不超过 3:4）：构图放在 mobile.top 像素（返回按钮）以下、画面高度 mobile.split 以上的这一块里，
+   * 文字和按钮在它下面；只保证构图宽度的 mobile.width 在画面里。
+   * 这些像素数和 style.css 里 #detail、#shrine-bar 的位置是一对，改一边要改另一边。
    */
   frame: {
     w: 2.1,
     h: 1.6,
-    fill: [0.9, 0.72] as [number, number],
-    mobile: { width: 0.88, fill: [0.96, 0.6] as [number, number] },
+    inset: [164, 104] as [number, number],
+    fill: [0.9, 1] as [number, number],
+    minFill: 0.4,
+    mobile: { top: 50, split: 0.5, width: 0.88, fill: [0.96, 0.94] as [number, number] },
   },
   /** 画灯的亮度（心意最少时）；每支蜡烛给架面添多少烛光 */
   light: 10,
@@ -139,8 +145,6 @@ export const CONFIG = {
 
   /** 单宠物视角：全屏纪念页，见上面的 MEMORIAL */
   memorial: MEMORIAL,
-  /** 过渡用：main.ts 的取景还读这两项，镜头那一步改读 memorial 之后删掉 */
-  cabinet: { d: MEMORIAL.shelf.d, frame: MEMORIAL.frame },
 
   /** 换地方（进出影厅、山洞）时画面暗下去 / 亮起来各用多久（秒） */
   fade: 0.45,
