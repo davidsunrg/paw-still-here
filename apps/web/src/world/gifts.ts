@@ -146,17 +146,109 @@ export function letter() {
   );
 }
 
-// ---------- 照片墙石台上的痕迹 ----------
+// ---------- 照片墙木架上的小件 ----------
+
+type Piece = [geo: THREE.BufferGeometry, color: number, position: [number, number, number], scale: [number, number, number], rotation?: [number, number, number]];
+
+/** 把几块带颜色的零件烤成一个几何体（颜色写在顶点上），一个小件就能用一个实例化网格画完 */
+function bake(pieces: Piece[]) {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const c = new THREE.Color();
+  for (const [geo, color, p, s, r = [0, 0, 0]] of pieces) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.applyMatrix4(m.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(r[0], r[1], r[2])), new THREE.Vector3(...s)));
+    const a = g.getAttribute('position');
+    c.set(color);
+    for (let i = 0; i < a.count; i++) {
+      pos.push(a.getX(i), a.getY(i), a.getZ(i));
+      col.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.computeVertexNormals();
+  return out;
+}
 
 /**
- * 照片墙每格的小石台上，有人放过花就横着一枝花，点过蜡烛就立着一点烛光。
+ * 墙上的小件离得远、灯也暗：让每一件按自己的颜色带一点自发光，才分得清是什么。
+ * 颜色可能写在顶点上，也可能写在实例上，所以在着色器里按最终的底色来加。
+ */
+function shelfMaterial(params: THREE.MeshStandardMaterialParameters = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true, ...params });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.45;',
+    );
+  };
+  return m;
+}
+const shelfMat = shelfMaterial({ vertexColors: true });
+
+/** 信封盖的三角：立在 XY 平面里，朝 +Z */
+const flapGeo = new THREE.BufferGeometry();
+flapGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 1, 0, 0, 0, 0, 0.5, 1, 0], 3));
+
+/** 小件的尺寸：都比相框底边到架面的空当（0.16）矮 */
+const VASE_H = 0.062;
+const LETTER_W = 0.11;
+const LETTER_H = 0.074;
+/** 信往墙上靠的角度 */
+const LETTER_LEAN = -0.32;
+
+/**
+ * 照片墙每格的小木架上摆的小件，从左到右：小花瓶和花、蜡烛、零食、玩具、一封信。
  * 这里给出它们用的几何体和材质，由 Gallery 实例化渲染。
+ * vase / treat / toy / letter 是按实际大小烤好的，原点在底面中心，+Z 朝离开墙的方向，实例不用再缩放。
  */
 export const TRACE = {
-  stem: { geo: GEO.cyl, mat: mat(0x4f8a4a) },
+  stem: { geo: GEO.cyl, mat: shelfMaterial({ color: 0x4f8a4a }) },
   /** 花朵的颜色写在每个实例上 */
-  bloom: { geo: GEO.ball, mat: new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }) },
-  wax: { geo: GEO.cyl, mat: mat(0xf6ecd8) },
+  bloom: { geo: GEO.ball, mat: shelfMaterial() },
+  wax: { geo: GEO.cyl, mat: shelfMaterial({ color: 0xf6ecd8 }) },
   flame: { geo: GEO.smooth, mat: flameMat },
   bloomColors: FLOWER_COLORS,
+  vase: {
+    geo: bake([
+      [GEO.cyl, 0xd9d2c5, [0, 0, 0], [0.026, VASE_H * 0.8, 0.026]],
+      [GEO.cyl, 0xc5bcab, [0, VASE_H * 0.8, 0], [0.019, VASE_H * 0.2, 0.019]],
+    ]),
+    mat: shelfMat,
+    /** 瓶口的高度：花茎从这里伸出来 */
+    mouth: VASE_H,
+  },
+  /** 一根骨头，横躺着 */
+  treat: {
+    geo: bake([
+      [GEO.cyl, 0xf3ead8, [-0.032, 0.015, 0], [0.008, 0.064, 0.008], [0, 0, -Math.PI / 2]],
+      ...[-1, 1].flatMap((sx) => [-1, 1].map((sz): Piece => [GEO.ball, 0xf3ead8, [sx * 0.034, 0.015, sz * 0.011], [0.015, 0.015, 0.015]])),
+    ]),
+    mat: shelfMat,
+  },
+  /** 一只小球，绕着一圈浅色的带子 */
+  toy: {
+    geo: bake([
+      [GEO.ball, 0xff7a6b, [0, 0.036, 0], [0.036, 0.036, 0.036]],
+      [GEO.ring, 0xfdf6e8, [0, 0.036, 0], [0.036, 0.036, 0.036], [Math.PI / 2, 0, 0.35]],
+    ]),
+    mat: shelfMat,
+  },
+  /** 一封立着的信，背靠着墙，封口的火漆朝外 */
+  letter: {
+    geo: bake([
+      [GEO.box, 0xf4ecdb, [0, LETTER_H / 2, 0], [LETTER_W, LETTER_H, 0.004]],
+      [flapGeo, 0xd9cdb2, [0, LETTER_H * 0.45, 0.0026], [LETTER_W, LETTER_H * 0.55, 1]],
+      [GEO.cyl, 0xa8433a, [0, LETTER_H * 0.47, 0.002], [0.01, 0.003, 0.01], [Math.PI / 2, 0, 0]],
+    ]).rotateX(LETTER_LEAN),
+    mat: shelfMat,
+    /** 信顶往墙那边靠过去多少 */
+    lean: Math.sin(-LETTER_LEAN) * LETTER_H,
+  },
 };
