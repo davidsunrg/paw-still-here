@@ -41,8 +41,10 @@ export interface Interactable {
 export interface SlotInfo {
   /** 它的相框 */
   entry: PhotoEntry;
-  /** 相框下面小石台的台面中心 */
+  /** 相框下面小木架的架面中心 */
   ledge: THREE.Vector3;
+  /** 木架的宽度 */
+  shelfW: number;
   /** 相框的颜色 */
   frame: number;
 }

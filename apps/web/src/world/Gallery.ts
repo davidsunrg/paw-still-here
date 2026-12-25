@@ -1,179 +1,38 @@
 import * as THREE from 'three';
-import { CONFIG, ZONES } from '../config';
-import { SECTION_CELLS, SECTIONS, type Pet, type Section } from '../data/pets';
+import type { Pet, Section } from '../data/pets';
 import { store } from '../data/store';
-import { STR } from '../i18n';
 import { LabelBatch, PhotoBatch, PlateBatch } from './Batches';
 import { wallNo } from '../data/grid';
 import { Instancer } from './Kit';
 import { TRACE } from './gifts';
-import { plankTexture, textMesh } from './textures';
 import type { SlotInfo, World } from './World';
 
-const G = CONFIG.gallery;
-
-/** 照片墙上的一格 */
-export interface Cell {
-  section: Section;
-  cell: number;
-  /** 相框中心在墙面上的位置（贴着墙面），以及墙面朝向 */
-  at: THREE.Vector3;
-  rotY: number;
+/** 相框外沿的边长和照片边长的比：照片 0.70 时外沿 0.80 */
+const FRAME_RATIO = 0.8 / 0.7;
+/** 挂着边长 size 的照片的相框，外沿的边长 */
+export function frameOuter(size: number) {
+  return size * FRAME_RATIO;
 }
 
-/** 一面墙上连续的一段石板：中心、沿墙的长度、朝向 */
-export interface Slab {
-  x: number;
-  z: number;
-  len: number;
-  rotY: number;
-}
+/** 相框下面的小木架：突出墙面多少、板厚、相框底边到架面留多高放东西、前沿铭条多高 */
+export const SHELF = {
+  depth: 0.16,
+  thickness: 0.03,
+  headroom: 0.16,
+  strip: 0.12,
+};
 
-/** 一套照片墙落在哪个原点（大厅中心在 (ox, oz)）：一层是 (0, 0)，楼上另建在一处 */
-export interface Origin {
-  x: number;
-  z: number;
-}
-
-/**
- * 大厅两面墙的每一格位置，按地址顺序排列。
- * 格号按列编：面向墙从左到右，每列从上到下；所以绕着大厅顺时针走，格号是连着的。
- */
-export function hallCells(o: Origin): Cell[] {
-  const hw = CONFIG.hall.w / 2;
-  const T = CONFIG.wallT;
-  const zc = -CONFIG.hall.d / 2;
-  const side = (G.sideCols - 1) / 2;
-  const cells: Cell[] = [];
-  const column = (section: Section, c: number, x: number, z: number, rotY: number) => {
-    G.rowY.forEach((y, r) => cells.push({ section, cell: c * G.rows + r + 1, at: new THREE.Vector3(x, y, z), rotY }));
-  };
-  // A 区：进门左手，从大门一端排向后墙
-  for (let c = 0; c < G.sideCols; c++) column('A', c, o.x - hw + T / 2, o.z + zc + (side - c) * G.pitch, Math.PI / 2);
-  // B 区：正对大门，石门左右各一段，格号跨过石门连着编
-  const backZ = o.z + ZONES.hallBack + T / 2;
-  const outer = G.backInner + (G.backCols - 1) * G.pitch;
-  for (let c = 0; c < G.backCols; c++) column('B', c, o.x - outer + c * G.pitch, backZ, 0);
-  for (let c = 0; c < G.backCols; c++) column('B', G.backCols + c, o.x + G.backInner + c * G.pitch, backZ, 0);
-  return cells;
-}
-
-/** 大厅两面墙上的石板 */
-export function hallSlabs(o: Origin): Slab[] {
-  const hw = CONFIG.hall.w / 2;
-  const T = CONFIG.wallT;
-  const zc = -CONFIG.hall.d / 2;
-  const backZ = o.z + ZONES.hallBack + T / 2;
-  const outer = G.backInner + (G.backCols - 1) * G.pitch;
-  const sideLen = G.sideCols * G.pitch + 0.5;
-  const backLen = G.backCols * G.pitch + 0.5;
-  const backMid = (G.backInner + outer) / 2;
-  return [
-    { x: o.x - hw + T / 2, z: o.z + zc, len: sideLen, rotY: Math.PI / 2 },
-    { x: o.x - backMid, z: backZ, len: backLen, rotY: 0 },
-    { x: o.x + backMid, z: backZ, len: backLen, rotY: 0 },
-  ];
-}
-
-/** 后展区（C–H）的每一格：三排双面墙，每面 12 列 × 3 行 */
-export function wingCells(o: Origin): Cell[] {
-  const W = G.wing;
-  const cells: Cell[] = [];
-  W.wallZ.forEach((wallZ, wall) => {
-    for (const side of [1, -1] as const) {
-      const section = SECTIONS[2 + wall * 2 + (side > 0 ? 0 : 1)] as Section;
-      for (let c = 0; c < W.cols; c++) {
-        const x = o.x + side * (c - (W.cols - 1) / 2) * G.pitch;
-        const z = o.z + wallZ + side * (W.thickness / 2 + G.slabT);
-        G.rowY.forEach((y, r) => cells.push({ section, cell: c * G.rows + r + 1, at: new THREE.Vector3(x, y, z), rotY: side > 0 ? 0 : Math.PI }));
-      }
-    }
-  });
-  return cells;
-}
-
-/**
- * 后门展区：一段走廊、地板、外围墙和三排双面展墙。
- * 展墙上的相框由 buildFrameShell 统一按 Cell 摆放。
- */
-export function buildWing(w: World, o: Origin) {
-  const { kit, scene } = w;
-  const C = CONFIG.colors;
-  const H = CONFIG.wallH;
-  const T = CONFIG.wallT;
-  const hw = CONFIG.hall.w / 2;
-  const W = G.wing;
-  const hallBack = o.z + ZONES.hallBack;
-  const backZ = o.z + W.backZ;
-  const corridorEnd = o.z + W.corridorEnd;
-  const depth = hallBack - backZ;
-  const midZ = (hallBack + backZ) / 2;
-
-  // 地板：和大厅同一种木板，后门直接接上
-  const planks = plankTexture();
-  planks.repeat.set(CONFIG.hall.w / 2.4, depth / 2.4);
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(CONFIG.hall.w, depth).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: planks, roughness: 0.55, color: 0xb08a6c }),
-  );
-  floor.position.set(o.x, 0.04, midZ);
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  // 外围墙：两侧和尽头
-  for (const s of [-1, 1]) {
-    kit.box(o.x + s * hw, H / 2, midZ, T, H, depth, C.stone);
-    w.collide(o.x + s * hw, midZ, T, depth, true);
-  }
-  kit.box(o.x, H / 2, backZ, CONFIG.hall.w + T, H, T, C.stone);
-  w.collide(o.x, backZ, CONFIG.hall.w, T, true);
-
-  // 后门到展区之间的走廊
-  const corridorDepth = hallBack - corridorEnd;
-  for (const s of [-1, 1]) {
-    kit.box(o.x + s * W.corridorHalf, H / 2, hallBack - corridorDepth / 2, 0.3, H, corridorDepth, C.stone);
-    w.collide(o.x + s * W.corridorHalf, hallBack - corridorDepth / 2, 0.3, corridorDepth, true);
-  }
-  const sign = textMesh(STR.wingTitle, { height: 0.34, color: '#ffd9a0', glow: 1.6, maxWidth: 5.4 });
-  sign.position.set(o.x, 3.55, corridorEnd + 0.1);
-  scene.add(sign);
-  w.pointLight(o.x, 3.6, corridorEnd + 1, 8, 12);
-
-  // 三排双面展墙
-  for (const z of W.wallZ) {
-    const wz = o.z + z;
-    kit.box(o.x, W.height / 2, wz, W.length, W.height, W.thickness, 0x6f6b65);
-    kit.box(o.x, W.height + 0.04, wz, W.length + 0.24, 0.08, W.thickness + 0.14, 0x5a4636);
-    kit.box(o.x, 0.07, wz, W.length, 0.14, W.thickness + 0.1, 0x5a4636);
-    w.collide(o.x, wz, W.length + 0.2, W.thickness + 0.2, true);
-    for (const side of [-1, 1]) {
-      kit.box(o.x, (G.slabY[0] + G.slabY[1]) / 2, wz + side * (W.thickness / 2 + G.slabT / 2), W.length, G.slabY[1] - G.slabY[0], G.slabT, 0x7f7a73);
-      kit.glowBox(o.x, W.height - 0.06, wz + side * (W.thickness / 2 + G.slabT + 0.035), W.length - 0.5, 0.025, 0.025, C.warm, 1);
-    }
-  }
-  // 灯放在走道上方，别放进墙里
-  const aisles = [
-    (W.corridorEnd + W.wallZ[0]!) / 2,
-    (W.wallZ[0]! + W.wallZ[1]!) / 2,
-    (W.wallZ[1]! + W.wallZ[2]!) / 2,
-    (W.wallZ[2]! + W.backZ) / 2,
-  ];
-  aisles.forEach((z, i) => w.pointLight(o.x, 4.4, o.z + z, i === 0 ? 9 : 7, 11));
-}
-
-/** 共享墙面上的一格：相框、石台、灯和铭牌底板只建一次 */
+/** 墙上的一格：照片和木架各在哪里 */
 export interface ShellCell {
   section: Section;
   cell: number;
   rotY: number;
   /** 照片中心 */
   photoAt: THREE.Vector3;
-  /** 铭牌文字中心 */
-  labelAt: THREE.Vector3;
-  labelW: number;
-  labelH: number;
-  /** 石台台面，用来放花和蜡烛 */
+  /** 木架架面的中心，心意摆在这上面 */
   ledge: THREE.Vector3;
+  /** 木架的宽度，和相框外沿一样宽 */
+  shelfW: number;
   frame: number;
   /** 这一格照片的边长 */
   size: number;
@@ -192,106 +51,13 @@ export interface Gallery {
   showFloor(floor: number, pets: Pet[]): FloorContent;
   /** 把这一套内容整个收起来（换到另一个空间时用，别让两套照片图集同时占着内存） */
   unload(): void;
-  /** 这只宠物收到了新的礼物：更新它石台上的痕迹 */
+  /** 这只宠物收到了新的礼物：更新它木架上的痕迹 */
   refresh(pet: Pet): void;
   /** 某一格换成了另一只宠物：把痕迹移到同一格 */
   refreshSlot(localSlot: number, pet: Pet): void;
 }
 
-/** 搭建时核对每个区的格数和地址表一致（只在开发时提示） */
-export function checkCellCounts(cells: Cell[]) {
-  if (!import.meta.env.DEV) return;
-  SECTIONS.forEach((id, i) => {
-    const built = cells.filter((c) => c.section === id).length;
-    if (built !== SECTION_CELLS[i]) console.warn(`[gallery] section ${id} should have ${SECTION_CELLS[i]} cells, built ${built}`);
-  });
-}
-
-/**
- * 照片墙的框架：石板、相框、石台、灯、区名牌只建一次。
- * 每一层的照片、铭牌、痕迹由 createGalleryContent 换上。
- */
-export function buildFrameShell(w: World, cells: Cell[], slabs: Slab[]): ShellCell[] {
-  const { kit } = w;
-  const C = CONFIG.colors;
-
-  // 墙面上的石板、墙脚和顶上的一线暖光
-  const [y0, y1] = G.slabY;
-  for (const s of slabs) {
-    const nx = Math.sin(s.rotY);
-    const nz = Math.cos(s.rotY);
-    const at = (d: number): [number, number] => [s.x + nx * d, s.z + nz * d];
-    const [sx, sz] = at(G.slabT / 2);
-    kit.box(sx, (y0 + y1) / 2, sz, s.len, y1 - y0, G.slabT, 0x9c978e, s.rotY);
-    const [bx, bz] = at(0.09);
-    kit.box(bx, y0 / 2, bz, s.len + 0.1, y0, 0.18, C.stone, s.rotY);
-    kit.box(bx, y1 + 0.04, bz, s.len + 0.1, 0.08, 0.18, C.stone, s.rotY);
-    const [gx, gz] = at(0.2);
-    kit.glowBox(gx, y1 + 0.02, gz, s.len - 0.3, 0.025, 0.025, C.warm, 1.5, s.rotY);
-  }
-
-  const frameColors = [0x3b2a20, 0xd9c7a0, 0xf2efe8, 0xb08d57, 0x5a4636];
-  const F = G.frame;
-  const shellCells: ShellCell[] = [];
-  cells.forEach((cell, i) => {
-    const { at, rotY } = cell;
-    const nx = Math.sin(rotY);
-    const nz = Math.cos(rotY);
-    /** 离墙面 d 米、比相框中心高 dy 米的位置 */
-    const p = (d: number, dy = 0) => new THREE.Vector3(at.x + nx * d, at.y + dy, at.z + nz * d);
-    const box = (v: THREE.Vector3, sx: number, sy: number, sz: number, color: number) => kit.box(v.x, v.y, v.z, sx, sy, sz, color, rotY);
-    const T = G.slabT;
-
-    const frame = frameColors[i % frameColors.length]!;
-    const ledge = p(T + 0.06, -F / 2 - 0.065);
-    box(ledge, F + 0.1, 0.03, 0.12, 0xb3ada2);
-    box(p(T + 0.008, -F / 2 - 0.137), F - 0.06, 0.115, 0.014, 0x6b4a2a);
-    box(p(T + 0.02), F + 0.06, F + 0.06, 0.04, frame);
-    const lamp = p(T + 0.07, F / 2 + 0.045);
-    kit.glowBox(lamp.x, lamp.y, lamp.z, F * 0.6, 0.016, 0.03, C.warm, 2.3, rotY);
-    // 没有照片的格子露出的深色内衬
-    box(p(T + 0.0405), F - 0.012, F - 0.012, 0.004, 0x17151a);
-
-    shellCells.push({
-      section: cell.section,
-      cell: cell.cell,
-      rotY,
-      photoAt: p(T + 0.045),
-      labelAt: p(T + 0.017, -F / 2 - 0.137),
-      labelW: F - 0.08,
-      labelH: 0.105,
-      ledge: ledge.clone().setY(ledge.y + 0.015),
-      frame,
-      size: F,
-      no: shellCells.length + 1,
-    });
-  });
-
-  // 每个区两端的铭牌：区名和这个区的格号范围
-  SECTIONS.forEach((id, i) => {
-    const count = SECTION_CELLS[i];
-    const mine = cells.filter((c) => c.section === id);
-    const ends = [mine[0], mine[mine.length - 1]];
-    ends.forEach((cell, k) => {
-      if (!cell) return;
-      const { rotY } = cell;
-      const along = (k === 0 ? 1 : -1) * G.pitch * 0.9;
-      const x = cell.at.x + Math.cos(rotY) * along;
-      const z = cell.at.z - Math.sin(rotY) * along;
-      const nx = Math.sin(rotY);
-      const nz = Math.cos(rotY);
-      const text = textMesh(STR.sectionPlaque(id, count), { height: 0.26, color: '#ffd9a0', glow: 1.3, maxWidth: 2.2 });
-      kit.box(x + nx * 0.02, G.plaqueY, z + nz * 0.02, text.userData.width + 0.1, 0.34, 0.04, 0x5a4636, rotY);
-      text.position.set(x + nx * 0.045, G.plaqueY, z + nz * 0.045);
-      text.rotation.y = rotY;
-      w.scene.add(text);
-    });
-  });
-
-  return shellCells;
-}
-
-/** 浅橡木画框：外 0.80、内 0.74、厚 0.02；所有照片共用一套几何 */
+/** 浅橡木画框：照片 0.70 时外 0.80、内 0.74、厚 0.02；所有照片共用一套几何，按照片边长缩放 */
 let frameGeometryCache: THREE.ExtrudeGeometry | null = null;
 function photoFrameGeometry() {
   if (frameGeometryCache) return frameGeometryCache;
@@ -325,9 +91,11 @@ const FRAME_WOOD = 0xc9a06a;
 const MAT_CREAM = 0xf2e9da;
 const PLATE_DARK = 0x403126;
 const matGeometry = new THREE.PlaneGeometry(1, 1);
-const plateGeometry = new THREE.BoxGeometry(1, 1, 1);
+const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+/** 铭条上的字：256×64 的贴图，宽高比 4:1 */
+const PLATE_ASPECT = 4;
 
-/** 一套照片墙的内容层：照片、铭牌、石台上的痕迹，按楼层换上 */
+/** 一套照片墙的内容层：照片、木架和铭条、架上的痕迹，按楼层换上 */
 export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery {
   let active: {
     photos: PhotoBatch;
@@ -335,7 +103,8 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
     plates: PlateBatch;
     frames?: THREE.InstancedMesh;
     mats?: THREE.InstancedMesh;
-    plateBoxes?: THREE.InstancedMesh;
+    shelves?: THREE.InstancedMesh;
+    strips?: THREE.InstancedMesh;
     slots: Map<string, SlotInfo>;
     traces: Traces;
   } | null = null;
@@ -345,7 +114,7 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
     active.photos.dispose();
     active.labels.dispose();
     active.plates.dispose();
-    for (const mesh of [active.frames, active.mats, active.plateBoxes]) {
+    for (const mesh of [active.frames, active.mats, active.shelves, active.strips]) {
       if (!mesh) continue;
       mesh.removeFromParent();
       (mesh.material as THREE.Material).dispose();
@@ -366,11 +135,12 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
         false,
       );
       const mats = new Instancer(matGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }), false);
-      const plateBoxes = new Instancer(
-        plateGeometry,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
+      const shelves = new Instancer(
+        boxGeometry,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, emissive: 0x2a1a0e, emissiveIntensity: 0.35 }),
         false,
       );
+      const strips = new Instancer(boxGeometry, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), false);
       const slots = new Map<string, SlotInfo>();
       shellCells.forEach((shell, i) => {
         const pet = pets[i];
@@ -381,26 +151,34 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
         const px = shell.photoAt.x;
         const py = shell.photoAt.y;
         const pz = shell.photoAt.z;
-        // 浅橡木框 + 奶油卡纸；框只给有照片的格子
-        frames.add(px - nx * 0.014, py, pz - nz * 0.014, 1, 1, 1, FRAME_WOOD, 1, shell.rotY);
-        mats.add(px - nx * 0.008, py, pz - nz * 0.008, 0.76, 0.76, 1, MAT_CREAM, 1, shell.rotY);
-        // 框下的小铭牌：名字 + 年份 · 格号
+        // 浅橡木框 + 奶油卡纸；框和木架只给有照片的格子，空格子的墙保持干净
+        const k = shell.size / 0.7;
+        frames.add(px - nx * 0.014, py, pz - nz * 0.014, k, k, 1, FRAME_WOOD, 1, shell.rotY);
+        mats.add(px - nx * 0.008, py, pz - nz * 0.008, 0.76 * k, 0.76 * k, 1, MAT_CREAM, 1, shell.rotY);
+        // 相框下的木架：架面中心在 ledge，从墙面突出 SHELF.depth
+        const { ledge, shelfW } = shell;
+        shelves.add(ledge.x, ledge.y - SHELF.thickness / 2, ledge.z, shelfW, SHELF.thickness, SHELF.depth, FRAME_WOOD, 1, shell.rotY);
+        // 架子前沿的深色铭条：名字 + 年份 · 格号
         const code = wallNo(pet);
         const years = [pet.birthDate, pet.passedDate]
           .filter((d): d is string => !!d)
           .map((d) => d.slice(0, 4));
         const span = years.length === 2 ? (years[0] === years[1] ? years[0] : `${years[0]}–${years[1]}`) : (years[0] ?? '');
         const sub = [span, code].filter(Boolean).join(' · ');
-        const plateY = py - 0.49;
-        plateBoxes.add(px - nx * 0.012, plateY, pz - nz * 0.012, 0.58, 0.155, 0.006, PLATE_DARK, 1, shell.rotY);
-        plates.add(pet.name, sub, new THREE.Vector3(px - nx * 0.008, plateY, pz - nz * 0.008), shell.rotY, 0.56, 0.14);
-        slots.set(pet.id, { entry, ledge: shell.ledge, frame: shell.frame });
+        const stripY = ledge.y - SHELF.strip / 2;
+        const front = SHELF.depth / 2;
+        strips.add(ledge.x + nx * (front + 0.004), stripY, ledge.z + nz * (front + 0.004), shelfW, SHELF.strip, 0.008, PLATE_DARK, 1, shell.rotY);
+        const textH = SHELF.strip;
+        const textW = Math.min(shelfW, textH * PLATE_ASPECT);
+        plates.add(pet.name, sub, new THREE.Vector3(ledge.x + nx * (front + 0.009), stripY, ledge.z + nz * (front + 0.009)), shell.rotY, textW, textH);
+        slots.set(pet.id, { entry, ledge, shelfW, frame: shell.frame });
       });
       photos.build(w.scene);
       labels.build(w.scene);
       frames.build(w.scene);
       mats.build(w.scene);
-      plateBoxes.build(w.scene);
+      shelves.build(w.scene);
+      strips.build(w.scene);
       plates.build(w.scene);
       const traces = buildTraces(w, pets, slots);
       active = {
@@ -409,7 +187,8 @@ export function createGalleryContent(w: World, shellCells: ShellCell[]): Gallery
         plates,
         frames: frames.mesh,
         mats: mats.mesh,
-        plateBoxes: plateBoxes.mesh,
+        shelves: shelves.mesh,
+        strips: strips.mesh,
         slots,
         traces,
       };
@@ -434,8 +213,9 @@ interface Traces {
 }
 
 /**
- * 石台上的痕迹：有人放过花，就横着一枝花；点过蜡烛，就立着一点烛光。
+ * 木架上的痕迹：有人放过花，就横着一枝花；点过蜡烛，就立着一点烛光。
  * 每只宠物在四个实例化网格里各占一个位置，没有的时候缩成零。
+ * 位置都从架面中心 slot.ledge 沿墙面方向排开，架宽是 slot.shelfW。
  */
 function buildTraces(w: World, pets: Array<Pet | undefined>, slots: Map<string, SlotInfo>): Traces {
   const ids = pets.map((pet) => pet?.id ?? '');
@@ -506,13 +286,4 @@ function buildTraces(w: World, pets: Array<Pet | undefined>, slots: Map<string, 
       meshes.length = 0;
     },
   };
-}
-
-/** 一层大厅的照片墙：大厅两面墙 + 后门展区 */
-export function buildGallery(w: World): Gallery {
-  const origin = { x: 0, z: 0 };
-  buildWing(w, origin);
-  const cells = [...hallCells(origin), ...wingCells(origin)];
-  checkCellCounts(cells);
-  return createGalleryContent(w, buildFrameShell(w, cells, hallSlabs(origin)));
 }

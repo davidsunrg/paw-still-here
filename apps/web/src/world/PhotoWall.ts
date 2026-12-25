@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FLOOR_CAPACITY } from '@paw/shared';
 import { CONFIG, ZONES } from '../config';
 import { SECTION_CELLS, SECTIONS, type Section } from '../data/pets';
-import { createGalleryContent, type Gallery, type ShellCell } from './Gallery';
+import { createGalleryContent, frameOuter, SHELF, type Gallery, type ShellCell } from './Gallery';
 import { wallStrip } from './parts';
 import type { World } from './World';
 
@@ -10,15 +10,16 @@ import type { World } from './World';
  * 照片墙：大厅正对大门的那一面墙，整面挂照片。
  * 24 列 × 4 排 = 96 格。人少的时候墙不该空着一大片、照片挤在角上，
  * 所以先挂视线高度的那一排，每一排从正中往两边挂；格号就是挂上去的先后。
+ * 每只相框下面留一块小木架的位置，所以排距比相框大出一截。
  */
 export const PHOTO_WALL = {
   cols: 24,
   /** 相邻两列的间距 */
   pitch: 0.95,
   /** 四排相框中心的高度，按先挂哪一排排列：视线高度、上面一排、最下面、最上面 */
-  rowY: [1.85, 2.85, 0.85, 3.85],
+  rowY: [1.85, 2.95, 0.75, 4.05],
   /** 照片的边长 */
-  size: 0.7,
+  size: 0.62,
 };
 const FRAME_COLOR = 0x3a3430;
 
@@ -53,6 +54,7 @@ function buildWall(w: World, o: FloorOrigin): ShellCell[] {
 
   const face = wallZ + T / 2;
   const cells = floorCells();
+  const shelfW = frameOuter(P.size);
   const shell: ShellCell[] = [];
   // 一排里的先后：正中偏左、正中偏右、再往外一列……
   const order = Array.from({ length: P.cols }, (_, i) => P.cols / 2 - 1 + (i % 2 ? 1 : -1) * Math.ceil(i / 2));
@@ -68,11 +70,8 @@ function buildWall(w: World, o: FloorOrigin): ShellCell[] {
         cell: meta.cell,
         rotY: 0,
         photoAt: new THREE.Vector3(x, y, face + 0.02),
-        labelAt: new THREE.Vector3(x, y - P.size / 2 - 0.11, face + 0.035),
-        labelW: 0.62,
-        labelH: 0.155,
-        // 花和蜡烛放在这一列墙脚前的地上
-        ledge: new THREE.Vector3(x, 0.04, face + 0.32),
+        ledge: new THREE.Vector3(x, y - shelfW / 2 - SHELF.headroom, face + SHELF.depth / 2),
+        shelfW,
         frame: FRAME_COLOR,
         size: P.size,
         no,
