@@ -13,13 +13,13 @@ export const zh: Strings = {
     tracking: 0.05,
   },
 
-  brand: 'Paw Still Here',
+  brand: 'Paw Ferry',
   tagline: '只要还被记得，就一直在。',
   taglineShort: '被记得，就还在。',
   site: 'pawstillhere.com',
   meta: {
     url: 'https://pawstillhere.com/',
-    title: 'Paw Still Here · 一个安静记住它的地方',
+    title: 'Paw Ferry · 一个安静记住它的地方',
     description:
       '只要还被记得，就一直在。在夜空下的纪念馆里慢慢走，停在它的照片前，留一朵花、点一支蜡烛，或者写一封信给它。',
   },

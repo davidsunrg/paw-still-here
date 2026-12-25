@@ -13,7 +13,7 @@ export const en = {
     tracking: 0.2,
   },
 
-  brand: 'Paw Still Here',
+  brand: 'Paw Ferry',
   /** 主标语：入口页 */
   tagline: "As long as they're remembered, they're still with us.",
   /** 短标语：入口木牌、接待台背景墙 */
@@ -23,7 +23,7 @@ export const en = {
   /** 页面信息：打包时写进 index.html 的 title、description 和分享卡片（见 vite.config.ts） */
   meta: {
     url: 'https://pawstillhere.com/',
-    title: 'Paw Still Here · A quiet place to remember your pet',
+    title: 'Paw Ferry · A quiet place to remember your pet',
     description:
       "As long as they're remembered, they're still with us. Walk through a quiet memorial under the night sky, stop at their photo, leave a flower, light a candle, or write them a letter.",
   },
