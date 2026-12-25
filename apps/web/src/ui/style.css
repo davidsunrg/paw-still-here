@@ -1384,10 +1384,15 @@ button:disabled {
   #btn-leave {
     left: 10px;
   }
-  /* 窄屏上看纪念角时，左上角是 Back、Share、Edit；右上角只留三道杠，不挤在一起 */
-  body.in-shrine #btn-add-pet,
+  /* 窄屏上看纪念页时，左上角是 Back、Share、Edit；右上角留「Add your pet」（访客的下一步）和三道杠 */
   body.in-shrine #btn-my-pets {
     display: none;
+  }
+  /* 主人自己的页面左上角多一个 Edit：再窄一点的手机上四个按钮排不开，主人已经有宠物了，这时让出「Add your pet」 */
+  @media (max-width: 389px) {
+    body.in-shrine:has(#memorial-edit:not(.hidden)) #btn-add-pet {
+      display: none;
+    }
   }
   #btn-menu {
     width: 30px;

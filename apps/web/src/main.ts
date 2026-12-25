@@ -75,7 +75,7 @@ let crowd: Crowd | null = null;
 let entered = false;
 let blocked = false;
 let quality: 'high' | 'low' = 'high';
-/** 地址里带着某只宠物（?pet=编号）：按下入口按钮后直接去它的 slot */
+/** 地址里带着某只宠物（?pet=编号）：按下入口按钮后直接进它的全屏纪念页 */
 let arrival: number | null = null;
 
 const ui = new UI({
@@ -118,7 +118,7 @@ const ui = new UI({
     // 从某只宠物的链接进来的：直接去它那里
     const slot = arrival;
     arrival = null;
-    if (slot !== null) visitSlot(slot);
+    if (slot !== null) visitSlot(slot, undefined, true);
   },
   onTeleport(target) {
     guide.clear();
@@ -452,8 +452,11 @@ function moveToSpace(floor: number, from: number) {
   player.resetNavigation();
 }
 
-/** 按全局 slot 去看某只宠物：必要时先换层，再走到它的相框前 */
-function visitSlot(slot: number, then?: () => void) {
+/**
+ * 按全局 slot 去看某只宠物：必要时先换层，再站到它的相框前。
+ * open 为真时（专属链接进来）接着直接打开它的全屏纪念页，Back 出来就站在相框前。
+ */
+function visitSlot(slot: number, then?: () => void, open = false) {
   const pet = PETS[slot];
   if (!pet) return;
   const floor = pet.floor;
@@ -472,11 +475,14 @@ function visitSlot(slot: number, then?: () => void) {
     if (!entry) return;
     const { center, normal } = entry;
     player.teleport(center.x + normal.x * 1.5, center.z + normal.z * 1.5, Math.atan2(normal.x, normal.z));
-    interaction?.setHighlight(entry);
-    ui.toast(STR.photoVisitHint(entry.pet.name));
     marker.hide();
     guide.clear();
     clearHover();
+    if (open) showPet(entry);
+    else {
+      interaction?.setHighlight(entry);
+      ui.toast(STR.photoVisitHint(entry.pet.name));
+    }
     then?.();
   });
 }
