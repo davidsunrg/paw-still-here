@@ -178,7 +178,6 @@ export const zh: Strings = {
 
   floorNumber: '楼层',
   sectionName: (section: Section) => `${section} 区`,
-  sectionPlaque: (section: Section, cells: number) => `${section} 区 · 1–${cells}`,
   grid: {
     hall: (_floor: number, no: number) => `照片墙 · 第 ${no} 格`,
     code: (floor: number, no: number) => `F${floor}-${no}`,
@@ -203,7 +202,6 @@ export const zh: Strings = {
     here: '你在这里',
     cells: (cells: number) => `1–${cells}`,
   },
-  wingTitle: '更多的记忆',
   close: '关闭',
 
   lanternTitle: '放一盏孔明灯',

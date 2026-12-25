@@ -204,8 +204,6 @@ export const en = {
   /** 电梯门上方的楼层数字 */
   floorNumber: 'FLOORS',
   sectionName: (section: Section) => `Section ${section}`,
-  /** 每个区两端的铭牌 */
-  sectionPlaque: (section: Section, cells: number) => `Section ${section} · 1–${cells}`,
   /** 照片墙上的地址：只有一面墙，一格一个号 */
   grid: {
     hall: (_floor: number, no: number) => `Photo wall · No. ${no}`,
@@ -233,8 +231,6 @@ export const en = {
     here: 'You are here',
     cells: (cells: number) => `1–${cells}`,
   },
-  /** 后门展区走廊上的字 */
-  wingTitle: 'More memories',
   close: 'Close',
 
   lanternTitle: 'Release a sky lantern',
