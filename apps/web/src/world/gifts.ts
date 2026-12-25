@@ -176,14 +176,21 @@ function bake(pieces: Piece[]) {
   return out;
 }
 
-/** 墙上的小件离得远、灯也暗，带一点自发光才分得清颜色 */
-const shelfMat = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.85,
-  flatShading: true,
-  emissive: 0x2a1a0e,
-  emissiveIntensity: 0.35,
-});
+/**
+ * 墙上的小件离得远、灯也暗：让每一件按自己的颜色带一点自发光，才分得清是什么。
+ * 颜色可能写在顶点上，也可能写在实例上，所以在着色器里按最终的底色来加。
+ */
+function shelfMaterial(params: THREE.MeshStandardMaterialParameters = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true, ...params });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.45;',
+    );
+  };
+  return m;
+}
+const shelfMat = shelfMaterial({ vertexColors: true });
 
 /** 信封盖的三角：立在 XY 平面里，朝 +Z */
 const flapGeo = new THREE.BufferGeometry();
@@ -202,10 +209,10 @@ const LETTER_LEAN = -0.32;
  * vase / treat / toy / letter 是按实际大小烤好的，原点在底面中心，+Z 朝离开墙的方向，实例不用再缩放。
  */
 export const TRACE = {
-  stem: { geo: GEO.cyl, mat: mat(0x4f8a4a) },
+  stem: { geo: GEO.cyl, mat: shelfMaterial({ color: 0x4f8a4a }) },
   /** 花朵的颜色写在每个实例上 */
-  bloom: { geo: GEO.ball, mat: new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }) },
-  wax: { geo: GEO.cyl, mat: mat(0xf6ecd8) },
+  bloom: { geo: GEO.ball, mat: shelfMaterial() },
+  wax: { geo: GEO.cyl, mat: shelfMaterial({ color: 0xf6ecd8 }) },
   flame: { geo: GEO.smooth, mat: flameMat },
   bloomColors: FLOWER_COLORS,
   vase: {
