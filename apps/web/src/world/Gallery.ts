@@ -212,35 +212,55 @@ interface Traces {
   dispose(): void;
 }
 
+/** 一格木架上最多摆几朵花、几支蜡烛：数量只决定摆不摆、摆几件，不往上堆 */
+const MAX_FLOWERS = 3;
+const MAX_CANDLES = 2;
+/** 五类小件在架子上的位置，从左到右，按架宽的比例（架面中心是 0，左右沿是 ∓0.5） */
+const ITEM_AT = { vase: -0.36, candle: [-0.2, -0.125], treat: 0.02, toy: 0.19, letter: 0.355 };
+/** 瓶里花的数量 → 每一枝往左右歪多少（弧度） */
+const FLOWER_FAN = [[], [0.06], [-0.24, 0.22], [-0.36, 0.02, 0.38]];
+/** 三枝花各自的长度，和两支蜡烛各自的高度：错开一点才不呆板 */
+const STEM_LEN = [0.05, 0.062, 0.054];
+const CANDLE_H = [0.07, 0.048];
+
 /**
- * 木架上的痕迹：有人放过花，就横着一枝花；点过蜡烛，就立着一点烛光。
- * 每只宠物在四个实例化网格里各占一个位置，没有的时候缩成零。
- * 位置都从架面中心 slot.ledge 沿墙面方向排开，架宽是 slot.shelfW。
+ * 木架上的小件，从左到右：小花瓶（最多 3 朵，颜色取最近的花）、蜡烛（最多 2 支，带火苗）、零食、玩具、一封信。
+ * 每只宠物在每个实例化网格里占固定的几个位置，没有的时候缩成零。
+ * 位置都从架面中心 slot.ledge 沿墙面方向排开，间距按架宽 slot.shelfW 算；
+ * 最高的花顶也低于相框底边（架面往上 SHELF.headroom），不挡照片。
  */
 function buildTraces(w: World, pets: Array<Pet | undefined>, slots: Map<string, SlotInfo>): Traces {
   const ids = pets.map((pet) => pet?.id ?? '');
   const meshes: THREE.InstancedMesh[] = [];
-  const make = (part: { geo: THREE.BufferGeometry; mat: THREE.Material }) => {
-    const mesh = new THREE.InstancedMesh(part.geo, part.mat, Math.max(1, ids.length));
+  const make = (part: { geo: THREE.BufferGeometry; mat: THREE.Material }, per = 1) => {
+    const mesh = new THREE.InstancedMesh(part.geo, part.mat, Math.max(1, ids.length) * per);
     mesh.frustumCulled = false;
     w.scene.add(mesh);
     meshes.push(mesh);
     return mesh;
   };
-  const stems = make(TRACE.stem);
-  const blooms = make(TRACE.bloom);
-  const waxes = make(TRACE.wax);
-  const flames = make(TRACE.flame);
+  const vases = make(TRACE.vase);
+  const stems = make(TRACE.stem, MAX_FLOWERS);
+  const blooms = make(TRACE.bloom, MAX_FLOWERS);
+  const waxes = make(TRACE.wax, MAX_CANDLES);
+  const flames = make(TRACE.flame, MAX_CANDLES);
+  const treats = make(TRACE.treat);
+  const toys = make(TRACE.toy);
+  const letters = make(TRACE.letter);
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const upright = new THREE.Quaternion();
+  const facing = new THREE.Quaternion();
+  const turn = new THREE.Quaternion();
   const pos = new THREE.Vector3();
+  const base = new THREE.Vector3();
   const scale = new THREE.Vector3();
   const tangent = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const lean = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
   const color = new THREE.Color();
-  const set = (mesh: THREE.InstancedMesh, i: number, show: boolean, rot: THREE.Quaternion, sx: number, sy: number, sz: number) => {
+  const set = (mesh: THREE.InstancedMesh, i: number, show: boolean, rot: THREE.Quaternion, sx = 1, sy = sx, sz = sx) => {
     if (show) scale.set(sx, sy, sz);
     else scale.setScalar(0);
     mesh.setMatrixAt(i, m.compose(pos, rot, scale));
@@ -251,24 +271,54 @@ function buildTraces(w: World, pets: Array<Pet | undefined>, slots: Map<string, 
     const i = ids.indexOf(pet.id);
     const slot = slots.get(pet.id);
     if (i < 0 || !slot) return;
-    const { ledge, entry } = slot;
-    const flowers = store.gifts(pet).flower;
-    const hasFlower = flowers.length > 0;
-    const hasCandle = store.counts(pet).candle > 0;
+    const { ledge, entry, shelfW } = slot;
+    const counts = store.counts(pet);
+    // 面向墙时左手是 -tangent；normal 朝离开墙的方向
     tangent.set(Math.cos(entry.rotY), 0, -Math.sin(entry.rotY));
+    normal.set(Math.sin(entry.rotY), 0, Math.cos(entry.rotY));
+    facing.setFromAxisAngle(UP, entry.rotY);
+    /** 架面上的一点：along 是架宽的比例，out 是离架面中线往外多少 */
+    const at = (along: number, out = 0) => pos.copy(ledge).addScaledVector(tangent, along * shelfW).addScaledVector(normal, out);
 
-    q.setFromUnitVectors(UP, tangent);
-    pos.copy(ledge).addScaledVector(tangent, 0.05).setY(ledge.y + 0.006);
-    set(stems, i, hasFlower, q, 0.004, 0.15, 0.004);
-    pos.copy(ledge).addScaledVector(tangent, 0.21).setY(ledge.y + 0.02);
-    set(blooms, i, hasFlower, upright, 0.032, 0.024, 0.032);
-    blooms.setColorAt(i, color.set(TRACE.bloomColors[(flowers[flowers.length - 1] ?? 0) % TRACE.bloomColors.length]));
+    // 小花瓶：有花才摆，瓶里插最近的几朵
+    const recent = store.gifts(pet).flower.slice(-MAX_FLOWERS);
+    const nFlowers = Math.min(MAX_FLOWERS, counts.flower);
+    at(ITEM_AT.vase);
+    set(vases, i, nFlowers > 0, facing);
+    base.copy(pos).setY(ledge.y + TRACE.vase.mouth - 0.012);
+    const fan = FLOWER_FAN[nFlowers]!;
+    for (let k = 0; k < MAX_FLOWERS; k++) {
+      const show = k < nFlowers;
+      const len = STEM_LEN[k]!;
+      lean.copy(UP).addScaledVector(tangent, Math.tan(fan[k] ?? 0)).addScaledVector(normal, k === 1 ? 0.12 : -0.05).normalize();
+      q.setFromUnitVectors(UP, lean);
+      pos.copy(base);
+      set(stems, i * MAX_FLOWERS + k, show, q, 0.0035, len + 0.012, 0.0035);
+      pos.copy(base).addScaledVector(lean, len + 0.012);
+      set(blooms, i * MAX_FLOWERS + k, show, q, 0.021, 0.017, 0.021);
+      const v = recent[recent.length - nFlowers + k] ?? k;
+      blooms.setColorAt(i * MAX_FLOWERS + k, color.set(TRACE.bloomColors[v % TRACE.bloomColors.length]!));
+    }
     if (blooms.instanceColor) blooms.instanceColor.needsUpdate = true;
 
-    pos.copy(ledge).addScaledVector(tangent, -0.2);
-    set(waxes, i, hasCandle, upright, 0.015, 0.05, 0.015);
-    pos.y += 0.072;
-    set(flames, i, hasCandle, upright, 0.009, 0.019, 0.009);
+    // 蜡烛：一支在前一支在后，高矮不同
+    const nCandles = Math.min(MAX_CANDLES, counts.candle);
+    for (let k = 0; k < MAX_CANDLES; k++) {
+      const show = k < nCandles;
+      const h = CANDLE_H[k]!;
+      at(ITEM_AT.candle[k]!, k ? 0.03 : -0.01);
+      set(waxes, i * MAX_CANDLES + k, show, facing, 0.0125, h, 0.0125);
+      pos.y += h + 0.02;
+      set(flames, i * MAX_CANDLES + k, show, facing, 0.008, 0.018, 0.008);
+    }
+
+    at(ITEM_AT.treat, 0.025);
+    set(treats, i, counts.snack > 0, turn.setFromAxisAngle(UP, entry.rotY + 0.4));
+    at(ITEM_AT.toy, 0.005);
+    set(toys, i, counts.toy > 0, facing);
+    // 信靠在墙上：底边离墙的距离正好让信顶挨着墙面
+    at(ITEM_AT.letter, TRACE.letter.lean + 0.006 - SHELF.depth / 2);
+    set(letters, i, counts.letter > 0, facing);
   };
   const refreshSlot = (localSlot: number, pet: Pet) => {
     ids[localSlot] = pet.id;
